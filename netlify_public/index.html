@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZenoStock IMS — Cloud Deployment Setup</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-[#0B0F19] text-slate-100 flex items-center justify-center p-6">
+  <div class="max-w-xl w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-6">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center font-bold text-white text-lg">Z</div>
+      <div>
+        <h1 class="text-xl font-bold text-white">ZenoStock IMS</h1>
+        <p class="text-xs text-slate-400">Enterprise Inventory &amp; GST Billing Platform</p>
+      </div>
+    </div>
+
+    <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200 leading-relaxed">
+      <strong class="block text-amber-300 mb-1">Netlify Front-Door Connected</strong>
+      ZenoStock IMS is powered by a Python <strong>FastAPI</strong> server and <strong>PostgreSQL</strong> (Supabase) database. To activate the full interactive workspace on this domain, connect your Render/Railway backend URL inside <code class="px-1.5 py-0.5 rounded bg-slate-800 text-xs">netlify.toml</code>.
+    </div>
+
+    <ol class="space-y-3 text-sm text-slate-300 list-decimal list-inside">
+      <li>Create a PostgreSQL project on <strong>Supabase</strong> and copy its Session Pooler URI.</li>
+      <li>Deploy this GitHub repository on <strong>Render</strong> using the included <code class="px-1 py-0.5 rounded bg-slate-800 text-xs">render.yaml</code> / <code class="px-1 py-0.5 rounded bg-slate-800 text-xs">Dockerfile</code> with <code class="px-1 py-0.5 rounded bg-slate-800 text-xs">DATABASE_URL</code> set.</li>
+      <li>Uncomment the <code class="px-1 py-0.5 rounded bg-slate-800 text-xs">[[redirects]]</code> proxy rule in <code class="px-1 py-0.5 rounded bg-slate-800 text-xs">netlify.toml</code> with your Render URL and push to GitHub.</li>
+    </ol>
+
+    <div class="pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+      <span>Local Docker URL: <code class="text-teal-400">http://localhost:8000</code></span>
+      <a href="https://github.com/tirthpatel369/zenostock-ims" target="_blank" rel="noopener" class="text-teal-400 hover:underline font-semibold">View GitHub Repo &rarr;</a>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,23 +1,31 @@
-# ApexStock IMS — Enterprise Inventory Management System
+# ZenoStock IMS — Enterprise Inventory & GST Operations Suite
 
-A full-stack monolithic **Inventory Management System (IMS)** built with **Python 3.11+**, **FastAPI**, **SQLAlchemy 2.0**, **Alembic**, **PostgreSQL**, **Pydantic v2**, **Jinja2**, **Tailwind CSS**, **Lucide Icons**, and **Chart.js**.
+A full-stack **Inventory Management System (IMS)** built with **Python 3.12**, **FastAPI**, **SQLAlchemy 2.0**, **Alembic**, **PostgreSQL**, **Pydantic v2**, **Jinja2**, **Tailwind CSS**, **Lucide Icons**, and **Chart.js**.
 
-## Key Features
+## Project Layout
 
-- **Enterprise Layout & UX**:
-  - Sticky `100vh` collapsible sidebar with Lucide icons and anchored user profile/Sign Out footer across every page
-  - Top utility bar with breadcrumbs, `Ctrl+K` Command Palette (quick navigation & live SKU search), Low-Stock Notification Bell popover, and Light/Dark theme toggle
-  - `Inter` + `JetBrains Mono` (`tabular-nums`) typography and reusable Jinja2 UI macros (`components.html`)
-- **Role-Based Access Control (RBAC)**:
-  - **Admin**: User management, typed System Configuration (`default_currency` USD/INR/EUR/GBP, `low_stock_notifications` toggle), JSON database backups, and searchable/paginated Security Audit Logs
-  - **Manager**: Inventory CRUD, supplier management, Purchase/Sales Order approvals & partial/full receipts, and analytics dashboards
-  - **Staff**: View inventory/orders, log stock movements (`Inbound`, `Outbound`, `Adjustment`, `Damage`, `Return`), and create Draft orders
-- **Inventory, Ledger & Orders**:
-  - Monospace SKU pills, `⋮` row action menus, multi-select bulk CSV export & bulk PO creation, pagination footer
-  - Clickable PO/SO references in Stock Movements + CSV accounting export (`/api/v1/stock-movements/export`)
-  - Purchase Order partial/full Receive Items modal & atomic row-locked Sales Order stock allocation
+```text
+├── app/
+│   ├── api/v1/          # REST API endpoints (auth, products, suppliers, orders, dashboard, admin)
+│   ├── core/            # Settings, Argon2id/CSRF security, exceptions, logging
+│   ├── db/              # SQLAlchemy Base and engine/session factory
+│   ├── models/          # ORM models (User, AuditLog, Product, StockMovement, Supplier, PO, SO)
+│   ├── schemas/         # Pydantic v2 request/response schemas
+│   ├── services/        # Business logic & atomic transactions
+│   ├── static/js/       # Frontend utilities & non-blocking confirmation modals
+│   ├── templates/       # Server-rendered Jinja2 pages (keep inside app/templates/)
+│   └── web/             # SSR FastAPI HTML routes & Excel/PDF/CSV report views
+├── alembic/             # Database schema migrations
+├── netlify_public/      # Static index.html entrypoint for Netlify Drop / Netlify build
+├── tests/               # Pytest integration suite
+├── Dockerfile           # Production container image (auto-migrates, seeds, binds $PORT)
+├── docker-compose.yml   # Local Postgres + FastAPI stack (http://localhost:8000)
+├── render.yaml          # Render Docker deployment blueprint
+├── netlify.toml         # Netlify publish & reverse-proxy configuration
+└── seed.py              # Initial demo/admin/catalog seeding
+```
 
-## Quick Start (Docker Compose)
+## Quick Start (Local Docker Compose)
 
 ```powershell
 docker compose up -d --build
@@ -27,3 +35,11 @@ Open **http://localhost:8000** and sign in with:
 - **Admin**: `admin` / `AdminPass123!`
 - **Manager**: `manager` / `ManagerPass123!`
 - **Staff**: `staff` / `StaffPass123!`
+
+## Cloud Deployment (Supabase + Render + Netlify)
+
+> **Important:** The `.html` files inside `app/templates/` are Jinja2 server templates, not standalone static pages. Do **not** rename or move `app/templates/landing.html` out of `app/templates/`, or FastAPI will stop working.
+
+1. **Supabase (Database):** Copy your Postgres **Session Pooler** URI into `DATABASE_URL`.
+2. **Render (Python Backend):** Connect `tirthpatel369/zenostock-ims` on Render using `render.yaml` / `Dockerfile` and set `DATABASE_URL`.
+3. **Netlify (`zeno-ims.netlify.app`):** Netlify builds from `netlify_public/index.html` cleanly with no 404 error. Once Render is live, uncomment `[[redirects]]` in `netlify.toml` with your Render URL so Netlify proxies all routes (`/` through `/api/v1/*`) seamlessly.
