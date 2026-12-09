@@ -1,0 +1,605 @@
+"""Server-rendered HTML5 routes: public landing, split-screen auth, workspace, bills, brochures, and reports."""
+
+from collections import defaultdict
+from decimal import Decimal
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_optional_user
+from app.core.config import get_settings
+from app.db.session import get_db
+from app.models.order import PurchaseOrder, PurchaseOrderStatus, SalesOrder, SalesOrderItem, SalesOrderStatus
+from app.models.product import MovementType, StockMovement
+from app.models.user import User, UserRole
+from sqlalchemy.orm import Session, joinedload
+from app.services import (
+    auth_service,
+    inventory_service,
+    order_service,
+    reporting_service,
+    supplier_service,
+    system_service,
+)
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+CURRENCY_SYMBOLS = {
+    "USD": "$",
+    "INR": "₹",
+    "EUR": "€",
+    "GBP": "£",
+}
+
+
+def format_money(value: Decimal | float | int | None, symbol: str = "₹") -> str:
+    amount = float(value or 0)
+    return f"{symbol}{amount:,.2f}"
+
+
+templates.env.filters["money"] = format_money
+
+router = APIRouter(include_in_schema=False)
+
+
+def _base_context(
+    request: Request,
+    db: Session,
+    user: User,
+    csrf_token: str | None,
+    active_page: str,
+    breadcrumbs: list[tuple[str, str | None]],
+) -> dict:
+    settings = get_settings()
+    settings_map = system_service.get_settings_map(db)
+    currency_code = settings_map.get("default_currency", "INR").upper()
+    currency_symbol = CURRENCY_SYMBOLS.get(currency_code, "₹")
+    low_stock_enabled = settings_map.get("low_stock_notifications", "enabled").lower() != "disabled"
+    low_stock_items = inventory_service.list_low_stock_products(db) if low_stock_enabled else []
+
+    return {
+        "request": request,
+        "app_name": settings.APP_NAME,
+        "company_name": settings_map.get("company_name", "ZenoStock Logistics Pvt. Ltd."),
+        "company_gstin": settings_map.get("company_gstin", "24AABCU9603R1ZM"),
+        "gst_state_code": settings_map.get("gst_state_code", "24"),
+        "user": user,
+        "csrf_token": csrf_token or "",
+        "active_page": active_page,
+        "breadcrumbs": breadcrumbs,
+        "is_admin": user.role == UserRole.ADMIN,
+        "is_manager_or_admin": user.role in (UserRole.ADMIN, UserRole.MANAGER),
+        "is_customer": user.role == UserRole.CUSTOMER,
+        "currency_code": currency_code,
+        "currency_symbol": currency_symbol,
+        "low_stock_notifications": low_stock_enabled,
+        "nav_low_stock_count": len(low_stock_items),
+        "nav_low_stock_items": low_stock_items[:6],
+    }
+
+
+@router.get("/", response_class=HTMLResponse)
+def landing_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    """Public Zoho + Odoo inspired home/landing page."""
+    user, _ = auth
+    products = inventory_service.list_products(db, include_inactive=False)
+    analytics = reporting_service.get_dashboard_analytics(db, timeframe="6M")
+    return templates.TemplateResponse(
+        request=request,
+        name="landing.html",
+        context={
+            "request": request,
+            "app_name": get_settings().APP_NAME,
+            "user": user,
+            "total_skus": len(products),
+            "low_stock_count": analytics.low_stock_count,
+            "total_retail": analytics.total_retail_value,
+            "preview_products": products[:4],
+        },
+    )
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page(
+    request: Request,
+    type: str = Query(default="business"),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, _ = auth
+    if user is not None:
+        return RedirectResponse(
+            url="/portal" if user.role == UserRole.CUSTOMER else "/dashboard",
+            status_code=302,
+        )
+    return templates.TemplateResponse(
+        request=request,
+        name="auth_split.html",
+        context={
+            "request": request,
+            "app_name": get_settings().APP_NAME,
+            "mode": "login",
+            "account_type": "customer" if type == "customer" else "business",
+        },
+    )
+
+
+@router.get("/register", response_class=HTMLResponse)
+def register_page(
+    request: Request,
+    type: str = Query(default="business"),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, _ = auth
+    if user is not None:
+        return RedirectResponse(
+            url="/portal" if user.role == UserRole.CUSTOMER else "/dashboard",
+            status_code=302,
+        )
+    return templates.TemplateResponse(
+        request=request,
+        name="auth_split.html",
+        context={
+            "request": request,
+            "app_name": get_settings().APP_NAME,
+            "mode": "register",
+            "account_type": "customer" if type == "customer" else "business",
+        },
+    )
+
+
+@router.get("/portal", response_class=HTMLResponse)
+def customer_portal_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    """Customer storefront & order tracking portal."""
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login?type=customer", status_code=302)
+    products = inventory_service.list_products(db, include_inactive=False)
+    categories = inventory_service.list_categories(db)
+    my_orders = list(
+        db.scalars(
+            select(SalesOrder)
+            .options(joinedload(SalesOrder.items).joinedload(SalesOrderItem.product))
+            .where(SalesOrder.created_by_id == user.id)
+            .order_by(SalesOrder.created_at.desc())
+        ).unique().all()
+    )
+    ctx = _base_context(request, db, user, csrf, "portal", [("Customer Portal", None)])
+    ctx.update({"products": products, "categories": categories, "my_orders": my_orders})
+    return templates.TemplateResponse(request=request, name="portal.html", context=ctx)
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+def dashboard_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        return RedirectResponse(url="/portal", status_code=302)
+    analytics = reporting_service.get_dashboard_analytics(db, timeframe="6M")
+    ctx = _base_context(request, db, user, csrf, "dashboard", [("Operations Dashboard", None)])
+    ctx["analytics"] = analytics
+    return templates.TemplateResponse(request=request, name="dashboard.html", context=ctx)
+
+
+@router.get("/inventory", response_class=HTMLResponse)
+def inventory_page(
+    request: Request,
+    search: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    low_stock: bool = Query(default=False),
+    open_modal: str = Query(default="", alias="open"),
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    products = inventory_service.list_products(
+        db,
+        search=search,
+        category=category or None,
+        low_stock_only=low_stock,
+        include_inactive=True,
+    )
+    suppliers = supplier_service.list_suppliers(db, active_only=True)
+    categories = inventory_service.list_categories(db)
+    sub_categories = sorted({p.sub_category for p in products})
+    warehouses = sorted({p.warehouse_bin for p in products})
+
+    committed_by_pid: dict[int, int] = defaultdict(int)
+    draft_so_items = db.scalars(
+        select(SalesOrderItem)
+        .join(SalesOrder)
+        .where(SalesOrder.status == SalesOrderStatus.DRAFT)
+    ).all()
+    for item in draft_so_items:
+        committed_by_pid[item.product_id] += item.quantity
+
+    moves_by_pid: dict[int, int] = dict(
+        db.execute(
+            select(StockMovement.product_id, func.count(StockMovement.id)).group_by(StockMovement.product_id)
+        ).all()
+    )
+
+    ctx = _base_context(request, db, user, csrf, "inventory", [("Inventory Catalog", None)])
+    ctx.update(
+        {
+            "products": products,
+            "suppliers": suppliers,
+            "categories": categories,
+            "sub_categories": sub_categories,
+            "warehouses": warehouses,
+            "committed_by_pid": dict(committed_by_pid),
+            "moves_by_pid": moves_by_pid,
+            "search": search or "",
+            "selected_category": category or "",
+            "low_stock_only": low_stock,
+            "open_modal": open_modal,
+            "movement_types": [m.value for m in MovementType],
+        }
+    )
+    return templates.TemplateResponse(request=request, name="inventory.html", context=ctx)
+
+
+@router.get("/movements", response_class=HTMLResponse)
+def movements_page(
+    request: Request,
+    product_id: int | None = Query(default=None),
+    movement_type: MovementType | None = Query(default=None),
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    movements = inventory_service.list_stock_movements(
+        db, product_id=product_id, movement_type=movement_type, limit=300
+    )
+    products = inventory_service.list_products(db, include_inactive=True)
+    po_map = {po.id: po.po_number for po in db.scalars(select(PurchaseOrder)).all()}
+    so_map = {so.id: so.so_number for so in db.scalars(select(SalesOrder)).all()}
+
+    ctx = _base_context(request, db, user, csrf, "movements", [("Stock Movements", None)])
+    ctx.update(
+        {
+            "movements": movements,
+            "products": products,
+            "po_map": po_map,
+            "so_map": so_map,
+            "selected_product_id": product_id,
+            "selected_movement_type": movement_type.value if movement_type else "",
+            "movement_types": [m.value for m in MovementType],
+        }
+    )
+    return templates.TemplateResponse(request=request, name="movements.html", context=ctx)
+
+
+@router.get("/suppliers", response_class=HTMLResponse)
+def suppliers_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    suppliers = supplier_service.list_suppliers(db)
+    ctx = _base_context(request, db, user, csrf, "suppliers", [("Suppliers & Vendors", None)])
+    ctx["suppliers"] = suppliers
+    return templates.TemplateResponse(request=request, name="suppliers.html", context=ctx)
+
+
+@router.get("/orders", response_class=HTMLResponse)
+def orders_page(
+    request: Request,
+    tab: str = Query(default="purchase"),
+    open_modal: str = Query(default="", alias="open"),
+    reorder_product: int | None = Query(default=None),
+    reorder_products: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    purchase_orders = order_service.list_purchase_orders(db)
+    sales_orders = order_service.list_sales_orders(db)
+    products = inventory_service.list_products(db, include_inactive=False)
+    suppliers = supplier_service.list_suppliers(db, active_only=True)
+
+    open_po_statuses = {
+        PurchaseOrderStatus.DRAFT,
+        PurchaseOrderStatus.ORDERED,
+        PurchaseOrderStatus.PARTIALLY_RECEIVED,
+    }
+    open_pos = [po for po in purchase_orders if po.status in open_po_statuses]
+    pending_po_value = sum((po.total_amount for po in open_pos), Decimal("0.00"))
+    so_to_dispatch = [
+        so for so in sales_orders if so.status in {SalesOrderStatus.DRAFT, SalesOrderStatus.PROCESSING}
+    ]
+    delivered_revenue = sum(
+        (so.total_amount for so in sales_orders if so.status == SalesOrderStatus.DELIVERED),
+        Decimal("0.00"),
+    )
+
+    reorder_ids: list[int] = []
+    if reorder_product is not None:
+        reorder_ids.append(reorder_product)
+    if reorder_products:
+        for part in reorder_products.split(","):
+            if part.strip().isdigit():
+                val = int(part.strip())
+                if val not in reorder_ids:
+                    reorder_ids.append(val)
+
+    ctx = _base_context(request, db, user, csrf, "orders", [("Orders & Bills", None)])
+    ctx.update(
+        {
+            "tab": tab,
+            "open_modal": open_modal,
+            "purchase_orders": purchase_orders,
+            "sales_orders": sales_orders,
+            "products": products,
+            "suppliers": suppliers,
+            "reorder_product_ids": reorder_ids,
+            "open_pos_count": len(open_pos),
+            "pending_po_value": pending_po_value,
+            "so_to_dispatch_count": len(so_to_dispatch),
+            "delivered_revenue": delivered_revenue,
+        }
+    )
+    return templates.TemplateResponse(request=request, name="orders.html", context=ctx)
+
+
+@router.get("/orders/sales/{so_id}/bill", response_class=HTMLResponse)
+def sales_order_bill(
+    so_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    so = order_service.get_sales_order(db, so_id)
+    if user.role == UserRole.CUSTOMER and so.created_by_id != user.id:
+        raise HTTPException(status_code=403, detail="You can only view your own invoices.")
+    ctx = _base_context(request, db, user, csrf, "orders", [("Orders", "/orders?tab=sales"), (f"Tax Invoice {so.so_number}", None)])
+
+    lines = []
+    subtotal = Decimal("0.00")
+    total_tax = Decimal("0.00")
+    for item in so.items:
+        prod = item.product
+        taxable = item.unit_price * item.quantity
+        gst_pct = prod.gst_rate if prod else Decimal("18.00")
+        tax_amt = (taxable * gst_pct / Decimal("100.00")).quantize(Decimal("0.01"))
+        line_total = taxable + tax_amt
+        subtotal += taxable
+        total_tax += tax_amt
+        lines.append(
+            {
+                "sku": prod.sku if prod else f"#{item.product_id}",
+                "name": prod.name if prod else "Product",
+                "hsn": prod.hsn_code if prod else "84710000",
+                "batch": prod.batch_number if prod else "BATCH-01",
+                "qty": item.quantity,
+                "unit_price": item.unit_price,
+                "taxable": taxable,
+                "gst_pct": gst_pct,
+                "tax_amt": tax_amt,
+                "line_total": line_total,
+            }
+        )
+
+    ctx.update(
+        {
+            "bill_kind": "TAX INVOICE",
+            "doc_number": so.so_number,
+            "doc_date": so.created_at.strftime("%d %b %Y"),
+            "status": so.status.value,
+            "party_label": "Bill To / Customer",
+            "party_name": so.customer_name,
+            "party_email": so.customer_email or "—",
+            "party_address": so.shipping_address or "Registered Delivery Address",
+            "lines": lines,
+            "subtotal": subtotal,
+            "cgst": (total_tax / Decimal("2")).quantize(Decimal("0.01")),
+            "sgst": (total_tax / Decimal("2")).quantize(Decimal("0.01")),
+            "total_tax": total_tax,
+            "grand_total": subtotal + total_tax,
+            "notes": so.notes,
+        }
+    )
+    return templates.TemplateResponse(request=request, name="bill.html", context=ctx)
+
+
+@router.get("/orders/purchase/{po_id}/bill", response_class=HTMLResponse)
+def purchase_order_bill(
+    po_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    po = order_service.get_purchase_order(db, po_id)
+    ctx = _base_context(request, db, user, csrf, "orders", [("Orders", "/orders?tab=purchase"), (f"Vendor PO {po.po_number}", None)])
+
+    lines = []
+    subtotal = Decimal("0.00")
+    total_tax = Decimal("0.00")
+    for item in po.items:
+        prod = item.product
+        taxable = item.unit_cost * item.quantity_ordered
+        gst_pct = prod.gst_rate if prod else Decimal("18.00")
+        tax_amt = (taxable * gst_pct / Decimal("100.00")).quantize(Decimal("0.01"))
+        line_total = taxable + tax_amt
+        subtotal += taxable
+        total_tax += tax_amt
+        lines.append(
+            {
+                "sku": prod.sku if prod else f"#{item.product_id}",
+                "name": prod.name if prod else "Product",
+                "hsn": prod.hsn_code if prod else "84710000",
+                "batch": prod.batch_number if prod else "BATCH-01",
+                "qty": item.quantity_ordered,
+                "unit_price": item.unit_cost,
+                "taxable": taxable,
+                "gst_pct": gst_pct,
+                "tax_amt": tax_amt,
+                "line_total": line_total,
+            }
+        )
+
+    ctx.update(
+        {
+            "bill_kind": "PURCHASE ORDER / VENDOR BILL",
+            "doc_number": po.po_number,
+            "doc_date": po.created_at.strftime("%d %b %Y"),
+            "status": po.status.value,
+            "party_label": "Vendor / Supplier",
+            "party_name": po.supplier.vendor_name if po.supplier else f"Supplier #{po.supplier_id}",
+            "party_email": po.supplier.email if po.supplier else "—",
+            "party_address": po.supplier.address if po.supplier else "—",
+            "lines": lines,
+            "subtotal": subtotal,
+            "cgst": (total_tax / Decimal("2")).quantize(Decimal("0.01")),
+            "sgst": (total_tax / Decimal("2")).quantize(Decimal("0.01")),
+            "total_tax": total_tax,
+            "grand_total": subtotal + total_tax,
+            "notes": po.notes,
+        }
+    )
+    return templates.TemplateResponse(request=request, name="bill.html", context=ctx)
+
+
+@router.get("/reports", response_class=HTMLResponse)
+def reports_page(
+    request: Request,
+    category: str | None = Query(default=None),
+    item_type: str | None = Query(default=None),
+    warehouse: str | None = Query(default=None),
+    days: int = Query(default=30, ge=1, le=365),
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    dataset = reporting_service.build_inventory_report_dataset(
+        db,
+        category=category or None,
+        item_type=item_type or None,
+        warehouse=warehouse or None,
+        days=days,
+        actor=user,
+    )
+    all_active = inventory_service.list_products(db, include_inactive=False)
+    categories = inventory_service.list_categories(db)
+    sub_categories = sorted({p.sub_category for p in all_active})
+    warehouses = sorted({p.warehouse_bin for p in all_active})
+    ctx = _base_context(request, db, user, csrf, "reports", [("Reports & Export Studio", None)])
+    ctx.update(
+        {
+            "report": dataset,
+            "categories": categories,
+            "sub_categories": sub_categories,
+            "warehouses": warehouses,
+            "selected_category": category or "",
+            "selected_item_type": item_type or "",
+            "selected_warehouse": warehouse or "",
+            "selected_days": days,
+        }
+    )
+    return templates.TemplateResponse(request=request, name="reports.html", context=ctx)
+
+
+@router.get("/brochure", response_class=HTMLResponse)
+def brochure_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    """Printable product brochure & catalog sheet (accessible both publicly and inside workspace)."""
+    user, csrf = auth
+    products = inventory_service.list_products(db, include_inactive=False)
+    settings_map = system_service.get_settings_map(db)
+    currency_code = settings_map.get("default_currency", "INR").upper()
+    currency_symbol = CURRENCY_SYMBOLS.get(currency_code, "₹")
+
+    return templates.TemplateResponse(
+        request=request,
+        name="brochure.html",
+        context={
+            "request": request,
+            "app_name": get_settings().APP_NAME,
+            "company_name": settings_map.get("company_name", "ZenoStock Logistics Pvt. Ltd."),
+            "company_gstin": settings_map.get("company_gstin", "24AABCU9603R1ZM"),
+            "user": user,
+            "csrf_token": csrf or "",
+            "products": products,
+            "currency_code": currency_code,
+            "currency_symbol": currency_symbol,
+        },
+    )
+
+
+@router.get("/admin", response_class=HTMLResponse)
+def admin_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    if user.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Administrator access required.")
+    users = auth_service.list_users(db)
+    settings_rows = system_service.list_settings(db)
+    settings_map = {s.key: s.value for s in settings_rows}
+    audit_logs = system_service.list_audit_logs(db, limit=250)
+    ctx = _base_context(request, db, user, csrf, "admin", [("System", None), ("Administration", None)])
+    ctx.update(
+        {
+            "users": users,
+            "roles": [r.value for r in UserRole],
+            "settings_rows": settings_rows,
+            "settings_map": settings_map,
+            "audit_logs": audit_logs,
+        }
+    )
+    return templates.TemplateResponse(request=request, name="admin.html", context=ctx)

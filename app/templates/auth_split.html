@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% if mode == 'register' %}Create Account{% else %}Sign In{% endif %} — {{ app_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ["'Plus Jakarta Sans'", "Inter", "sans-serif"],
+            sans: ["Inter", "system-ui", "sans-serif"],
+            mono: ["'JetBrains Mono'", "monospace"],
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="min-h-screen bg-white text-slate-900 font-sans antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Left Architectural Brand Panel (45%) -->
+    <div class="lg:w-[45%] bg-gradient-to-br from-[#0F766E] via-[#115E59] to-[#0F172A] text-white p-8 sm:p-12 flex flex-col justify-between relative overflow-hidden">
+      <div>
+        <div class="flex items-center justify-between gap-3 mb-12">
+          <a href="/" class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
+              <i data-lucide="layers" class="w-4 h-4 text-teal-300"></i>
+            </div>
+            <span class="font-display font-extrabold text-lg tracking-tight">Zeno<span class="text-rose-400">Stock</span></span>
+          </a>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-teal-100">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            India Cloud &middot; 99.98% Uptime
+          </span>
+        </div>
+
+        <div class="max-w-md space-y-6">
+          <h2 class="font-display text-3xl font-extrabold leading-tight">
+            One platform for <span class="text-amber-300">Business Operations</span> and <span class="text-teal-200">Customer Ordering</span>.
+          </h2>
+          <p class="text-sm text-teal-100/85 leading-relaxed">
+            Choose <strong>Business</strong> to manage warehouse SKUs, suppliers, stock movements, GST bills, and audit exports—or <strong>Customer</strong> to browse catalog stock, place orders, and download invoices.
+          </p>
+
+          <div class="grid grid-cols-1 gap-3 pt-2">
+            <div class="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
+              <div class="flex items-center gap-2 text-xs font-bold text-amber-300 mb-1">
+                <i data-lucide="building-2" class="w-4 h-4"></i>
+                <span>Business Account</span>
+              </div>
+              <p class="text-xs text-teal-50/85">Full inventory catalog, Purchase &amp; Sales Orders, GST tax invoices, and multi-tab Excel/PDF exports.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
+              <div class="flex items-center gap-2 text-xs font-bold text-teal-200 mb-1">
+                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                <span>Customer Account</span>
+              </div>
+              <p class="text-xs text-teal-50/85">Live stock availability, instant order placement, shipment tracking, and downloadable GST invoices.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-10 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-teal-100/70">
+        <span>Argon2id Encrypted &middot; CSRF Protected</span>
+        <a href="/brochure" class="underline hover:text-white">View Product Brochure</a>
+      </div>
+    </div>
+
+    <!-- Right Form Panel (55%) -->
+    <div class="lg:w-[55%] bg-white p-6 sm:p-12 flex items-center justify-center">
+      <div class="w-full max-w-md">
+        <!-- Business vs Customer Selector -->
+        <div class="mb-5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Select Portal Type</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="portal-btn-business" onclick="setAccountType('business')"
+              class="p-3 rounded-xl border-2 text-left transition-all duration-200">
+              <div class="flex items-center gap-2 text-xs font-bold">
+                <i data-lucide="building-2" class="w-4 h-4"></i>
+                <span>Business</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Warehouse &amp; Billing</div>
+            </button>
+            <button type="button" id="portal-btn-customer" onclick="setAccountType('customer')"
+              class="p-3 rounded-xl border-2 text-left transition-all duration-200">
+              <div class="flex items-center gap-2 text-xs font-bold">
+                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                <span>Customer</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Browse &amp; Place Orders</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sign In vs Create Account Switcher -->
+        <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
+          <div>
+            <h1 id="auth-heading" class="font-display text-2xl font-extrabold text-slate-900 tracking-tight">
+              {% if mode == 'register' %}Create Account{% else %}Sign In{% endif %}
+            </h1>
+            <p id="auth-sub" class="text-xs text-slate-500 mt-0.5">Enter your ID/email and password to continue</p>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+            <button type="button" id="btn-mode-login" onclick="switchAuthMode('login')"
+              class="px-3 py-1.5 rounded-md transition {% if mode != 'register' %}bg-white text-slate-900 shadow-xs{% else %}text-slate-500{% endif %}">
+              Sign In
+            </button>
+            <button type="button" id="btn-mode-register" onclick="switchAuthMode('register')"
+              class="px-3 py-1.5 rounded-md transition {% if mode == 'register' %}bg-white text-slate-900 shadow-xs{% else %}text-slate-500{% endif %}">
+              Register
+            </button>
+          </div>
+        </div>
+
+        <div id="auth-error" class="hidden mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+
+        <!-- LOGIN FORM (Clean ID/Email + Password only) -->
+        <form id="login-form" class="space-y-4 {% if mode == 'register' %}hidden{% endif %}">
+          <div>
+            <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1">Username or Email Address</label>
+            <input id="login-username" type="text" required autocomplete="username"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#0F766E]/25 focus:border-[#0F766E] outline-none text-sm"
+              placeholder="you@company.com or username" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+            <input id="login-password" type="password" required autocomplete="current-password"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#0F766E]/25 focus:border-[#0F766E] outline-none text-sm"
+              placeholder="Enter your password" />
+          </div>
+          <button type="submit" id="login-btn"
+            class="w-full py-2.5 px-4 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition-all duration-200">
+            Sign In
+          </button>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="register-form" class="space-y-3.5 {% if mode != 'register' %}hidden{% endif %}">
+          <div id="reg-company-wrap">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Company / Store Name *</label>
+            <input id="reg-company" type="text" placeholder="Vance Retail Pvt. Ltd."
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+              <input id="reg-fullname" type="text" required placeholder="Rohan Mehta"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mobile Number *</label>
+              <div class="flex">
+                <span class="inline-flex items-center px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-xs font-mono font-semibold text-slate-600">+91</span>
+                <input id="reg-phone" type="tel" required placeholder="9876543210"
+                  class="w-full px-3 py-2 rounded-r-lg border border-slate-300 text-sm font-mono focus:border-[#0F766E] outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label>
+            <input id="reg-email" type="email" required placeholder="you@company.com"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Password *</label>
+            <input id="reg-password" type="password" required minlength="8" oninput="updateStrength(this.value)" placeholder="Minimum 8 characters"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+            <div class="mt-1.5 flex items-center gap-2">
+              <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div id="pw-strength-bar" class="h-full w-0 bg-rose-500 transition-all duration-200"></div>
+              </div>
+              <span id="pw-strength-label" class="text-[10px] font-mono text-slate-400">Weak</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Country</label>
+              <input id="reg-country" type="text" value="India" readonly
+                class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">State *</label>
+              <select id="reg-state" onchange="syncGstCode()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white">
+                <option value="Gujarat" data-code="24" selected>Gujarat</option>
+                <option value="Maharashtra" data-code="27">Maharashtra</option>
+                <option value="Karnataka" data-code="29">Karnataka</option>
+                <option value="Delhi" data-code="07">Delhi</option>
+                <option value="Tamil Nadu" data-code="33">Tamil Nadu</option>
+              </select>
+            </div>
+            <div id="reg-gst-wrap">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">GST Code</label>
+              <input id="reg-gst-code" type="text" value="24" readonly
+                class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-mono font-bold text-slate-700" />
+            </div>
+          </div>
+
+          <button type="submit" id="reg-btn"
+            class="w-full py-2.5 px-4 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition-all duration-200">
+            Create Account
+          </button>
+        </form>
+
+        <p class="mt-6 text-center text-xs text-slate-500">
+          <span id="toggle-prompt">
+            {% if mode == 'register' %}
+              Already have an account? <a href="#" onclick="switchAuthMode('login'); return false;" class="font-semibold text-[#0F766E] hover:underline">Sign In</a>
+            {% else %}
+              Don't have an account yet? <a href="#" onclick="switchAuthMode('register'); return false;" class="font-semibold text-[#0F766E] hover:underline">Create Account</a>
+            {% endif %}
+          </span>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentAccountType = {{ account_type | default('business') | tojson }};
+    let currentAuthMode = {{ mode | default('login') | tojson }};
+
+    function setAccountType(type) {
+      currentAccountType = type;
+      const btnB = document.getElementById("portal-btn-business");
+      const btnC = document.getElementById("portal-btn-customer");
+      const compWrap = document.getElementById("reg-company-wrap");
+      const compInput = document.getElementById("reg-company");
+      const gstWrap = document.getElementById("reg-gst-wrap");
+      const regBtn = document.getElementById("reg-btn");
+      const sub = document.getElementById("auth-sub");
+
+      if (type === "customer") {
+        btnC.className = "p-3 rounded-xl border-2 border-[#0F766E] bg-teal-50/50 text-slate-900 text-left transition-all duration-200";
+        btnB.className = "p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 text-left transition-all duration-200";
+        compWrap.classList.add("hidden");
+        compInput.required = false;
+        gstWrap.classList.add("hidden");
+        regBtn.textContent = "Create Customer Account";
+        sub.textContent = "Access Customer Order Portal & GST invoices";
+      } else {
+        btnB.className = "p-3 rounded-xl border-2 border-[#E11D48] bg-rose-50/40 text-slate-900 text-left transition-all duration-200";
+        btnC.className = "p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 text-left transition-all duration-200";
+        compWrap.classList.remove("hidden");
+        compInput.required = true;
+        gstWrap.classList.remove("hidden");
+        regBtn.textContent = "Create Business Account";
+        sub.textContent = "Access Business Inventory & Billing Workspace";
+      }
+    }
+
+    function switchAuthMode(mode) {
+      currentAuthMode = mode;
+      const loginForm = document.getElementById("login-form");
+      const regForm = document.getElementById("register-form");
+      const heading = document.getElementById("auth-heading");
+      const btnL = document.getElementById("btn-mode-login");
+      const btnR = document.getElementById("btn-mode-register");
+      document.getElementById("auth-error").classList.add("hidden");
+
+      if (mode === "register") {
+        loginForm.classList.add("hidden");
+        regForm.classList.remove("hidden");
+        heading.textContent = "Create Account";
+        btnR.className = "px-3 py-1.5 rounded-md transition bg-white text-slate-900 shadow-xs";
+        btnL.className = "px-3 py-1.5 rounded-md transition text-slate-500";
+        document.getElementById("toggle-prompt").innerHTML = 'Already have an account? <a href="#" onclick="switchAuthMode(\'login\'); return false;" class="font-semibold text-[#0F766E] hover:underline">Sign In</a>';
+      } else {
+        regForm.classList.add("hidden");
+        loginForm.classList.remove("hidden");
+        heading.textContent = "Sign In";
+        btnL.className = "px-3 py-1.5 rounded-md transition bg-white text-slate-900 shadow-xs";
+        btnR.className = "px-3 py-1.5 rounded-md transition text-slate-500";
+        document.getElementById("toggle-prompt").innerHTML = 'Don\'t have an account yet? <a href="#" onclick="switchAuthMode(\'register\'); return false;" class="font-semibold text-[#0F766E] hover:underline">Create Account</a>';
+      }
+    }
+
+    function syncGstCode() {
+      const sel = document.getElementById("reg-state");
+      document.getElementById("reg-gst-code").value = sel.options[sel.selectedIndex].dataset.code || "24";
+    }
+
+    function updateStrength(val) {
+      const bar = document.getElementById("pw-strength-bar");
+      const lbl = document.getElementById("pw-strength-label");
+      let score = 0;
+      if (val.length >= 8) score++;
+      if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score++;
+      if (/\d/.test(val)) score++;
+      if (/[^A-Za-z0-9]/.test(val)) score++;
+      const widths = ["0%", "25%", "50%", "75%", "100%"];
+      const colors = ["bg-rose-500", "bg-rose-500", "bg-amber-500", "bg-sky-500", "bg-emerald-500"];
+      const labels = ["Too short", "Weak", "Fair", "Good", "Strong"];
+      bar.style.width = widths[score];
+      bar.className = `h-full transition-all duration-200 ${colors[score]}`;
+      lbl.textContent = labels[score];
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      const btn = document.getElementById("login-btn");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+      try {
+        const res = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("login-username").value.trim(),
+            password: document.getElementById("login-password").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Invalid credentials");
+        window.location.href = data.redirect_to || "/dashboard";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+        btn.disabled = false;
+        btn.textContent = "Sign In";
+      }
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      const btn = document.getElementById("reg-btn");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Creating account...";
+      try {
+        const res = await fetch("/api/v1/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            account_type: currentAccountType,
+            company_name: document.getElementById("reg-company").value.trim(),
+            full_name: document.getElementById("reg-fullname").value.trim(),
+            email: document.getElementById("reg-email").value.trim(),
+            phone: "+91" + document.getElementById("reg-phone").value.trim(),
+            password: document.getElementById("reg-password").value,
+            country: document.getElementById("reg-country").value,
+            state: document.getElementById("reg-state").value,
+            gst_state_code: document.getElementById("reg-gst-code").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Registration failed");
+        window.location.href = data.redirect_to || "/dashboard";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+        btn.disabled = false;
+        setAccountType(currentAccountType);
+      }
+    });
+
+    setAccountType(currentAccountType);
+    if (window.lucide) window.lucide.createIcons();
+  </script>
+</body>
+</html>

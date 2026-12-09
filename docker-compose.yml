@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ims_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ims_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ims_secure_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ims_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ims_user} -d ${POSTGRES_DB:-ims_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    container_name: ims_web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      SECRET_KEY: ${SECRET_KEY:-change-this-to-a-long-random-secret-key-at-least-32-chars}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ims_user}:${POSTGRES_PASSWORD:-ims_secure_password}@db:5432/${POSTGRES_DB:-ims_db}
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "alembic upgrade head && python seed.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  postgres_data:

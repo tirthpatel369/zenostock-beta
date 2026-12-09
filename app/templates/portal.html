@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>Customer Portal — {{ app_name }}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { display: ["'Plus Jakarta Sans'", "sans-serif"], sans: ["Inter", "sans-serif"], mono: ["'JetBrains Mono'", "monospace"] } } }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-[#F8FAFC] text-slate-900 font-sans antialiased">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-md"></div>
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-[#0F766E] flex items-center justify-center text-white">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          </div>
+          <span class="font-display font-extrabold text-base">Zeno<span class="text-[#E11D48]">Stock</span></span>
+        </a>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-[#0F766E] border border-teal-200">Customer Portal</span>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs">
+        <a href="/brochure" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold">Product Brochure</a>
+        <span class="hidden sm:inline font-medium text-slate-600">{{ user.full_name }}</span>
+        <button type="button" onclick="signOut()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-6 space-y-8">
+    <!-- Top Catalog & Cart Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Product Catalog (8 cols) -->
+      <div class="lg:col-span-8 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-xl font-extrabold text-slate-900">Browse &amp; Order Products</h1>
+            <p class="text-xs text-slate-500">Live inventory availability from {{ company_name }}</p>
+          </div>
+          <div class="flex gap-2">
+            <input id="cust-search" type="text" oninput="filterPortalProducts()" placeholder="Search SKU or name..."
+              class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            <select id="cust-cat" onchange="filterPortalProducts()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+              <option value="">All Categories</option>
+              {% for cat in categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {% for p in products %}
+          <div class="portal-prod bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between"
+            data-search="{{ (p.sku ~ ' ' ~ p.name)|lower }}" data-cat="{{ p.category }}">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold">{{ p.sku }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {% if p.current_stock > 0 %}bg-[#DCFCE7] text-[#166534]{% else %}bg-[#FEE2E2] text-[#991B1B]{% endif %}">
+                  {% if p.current_stock > 0 %}{{ p.current_stock }} available{% else %}Out of stock{% endif %}
+                </span>
+              </div>
+              <h3 class="font-bold text-sm text-slate-900">{{ p.name }}</h3>
+              <p class="text-xs text-slate-500 mt-1">{{ p.description or p.category }}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-mono text-base font-bold text-slate-900">{{ p.unit_price | money(currency_symbol) }}</div>
+                <div class="text-[10px] font-mono text-slate-400">+ {{ "%.0f"|format(p.gst_rate) }}% GST &middot; HSN {{ p.hsn_code }}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input id="qty-{{ p.id }}" type="number" min="1" max="{{ [1, p.current_stock]|max }}" value="1"
+                  class="w-16 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-mono" {% if p.current_stock == 0 %}disabled{% endif %} />
+                <button type="button" onclick="addToCartById({{ p.id }})"
+                  {% if p.current_stock == 0 %}disabled{% endif %}
+                  class="px-3 py-1.5 rounded-lg bg-[#0F766E] hover:bg-teal-800 disabled:opacity-40 text-white text-xs font-semibold transition">
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Order Cart Panel (4 cols) -->
+      <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 sticky top-20 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+          <h2 class="font-display text-sm font-bold text-slate-900">Your Order Cart</h2>
+          <span id="cart-count" class="px-2 py-0.5 rounded-full bg-slate-100 font-mono text-xs font-bold">0</span>
+        </div>
+
+        <div id="cart-items" class="space-y-2 text-xs text-slate-500">
+          <div class="py-6 text-center">Add items from the catalog to place an order.</div>
+        </div>
+
+        <form id="portal-order-form" class="space-y-3 pt-3 border-t border-slate-200">
+          <div class="flex justify-between text-xs font-mono font-bold text-slate-900">
+            <span>Estimated Subtotal</span>
+            <span id="cart-total">{{ currency_symbol }}0.00</span>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Shipping Address *</label>
+            <textarea id="ship-address" rows="2" required placeholder="Building, Street, City, State, PIN"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Order Notes</label>
+            <input id="ship-notes" type="text" placeholder="Delivery instructions (optional)"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+          </div>
+          <button type="submit" id="place-order-btn"
+            class="w-full py-2.5 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">
+            Place Order
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- My Orders & GST Invoices -->
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200">
+        <h2 class="font-display text-sm font-bold text-slate-900">My Orders &amp; GST Invoices</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-xs">
+          <thead class="bg-slate-50 uppercase text-slate-500">
+            <tr>
+              <th class="px-5 py-3 text-left font-semibold">Order #</th>
+              <th class="px-5 py-3 text-left font-semibold">Items</th>
+              <th class="px-5 py-3 text-right font-semibold">Amount</th>
+              <th class="px-5 py-3 text-left font-semibold">Status</th>
+              <th class="px-5 py-3 text-right font-semibold">Invoice / Bill</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for o in my_orders %}
+            <tr class="hover:bg-slate-50">
+              <td class="px-5 py-3 font-mono font-bold text-slate-900">
+                <div>{{ o.so_number }}</div>
+                <div class="text-[11px] font-normal text-slate-400">{{ o.created_at.strftime("%Y-%m-%d %H:%M") }}</div>
+              </td>
+              <td class="px-5 py-3 text-slate-600 space-y-0.5">
+                {% for item in o.items %}
+                <div class="font-mono">{{ item.product.sku if item.product else item.product_id }} &times; {{ item.quantity }}</div>
+                {% endfor %}
+              </td>
+              <td class="px-5 py-3 text-right font-mono font-bold">{{ o.total_amount | money(currency_symbol) }}</td>
+              <td class="px-5 py-3">
+                <span class="px-2 py-0.5 rounded-full font-semibold
+                  {% if o.status.value == 'Delivered' %}bg-[#DCFCE7] text-[#166534]
+                  {% elif o.status.value in ['Processing', 'Shipped'] %}bg-indigo-50 text-indigo-700
+                  {% else %}bg-[#FEF3C7] text-[#92400E]{% endif %}">
+                  {{ o.status.value }}
+                </span>
+              </td>
+              <td class="px-5 py-3 text-right">
+                <a href="/orders/sales/{{ o.id }}/bill" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold text-slate-800">
+                  <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                  <span>View GST Bill</span>
+                </a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="px-6 py-8 text-center text-slate-500">You have not placed any orders yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    const SYM = {{ currency_symbol | tojson }};
+    const PORTAL_PRODUCTS_MAP = {
+      {% for p in products %}
+      {{ p.id }}: {{ {
+        "id": p.id,
+        "sku": p.sku,
+        "name": p.name,
+        "unit_price": p.unit_price|float,
+        "current_stock": p.current_stock
+      } | tojson }}{% if not loop.last %},{% endif %}
+      {% endfor %}
+    };
+    const cart = {};
+
+    function addToCartById(id) {
+      const p = PORTAL_PRODUCTS_MAP[id];
+      if (p) addToCart(p.id, p.sku, p.name, p.unit_price, p.current_stock);
+    }
+
+    function filterPortalProducts() {
+      const q = (document.getElementById("cust-search").value || "").trim().toLowerCase();
+      const cat = document.getElementById("cust-cat").value;
+      document.querySelectorAll(".portal-prod").forEach(el => {
+        const ok = (!q || el.dataset.search.includes(q)) && (!cat || el.dataset.cat === cat);
+        el.classList.toggle("hidden", !ok);
+      });
+    }
+
+    function addToCart(id, sku, name, price, maxStock) {
+      const qtyInp = document.getElementById(`qty-${id}`);
+      const qty = parseInt(qtyInp.value || "1", 10);
+      if (qty <= 0 || qty > maxStock) {
+        showToast(`Please enter quantity between 1 and ${maxStock}`, "warning");
+        return;
+      }
+      if (cart[id]) {
+        cart[id].quantity = Math.min(maxStock, cart[id].quantity + qty);
+      } else {
+        cart[id] = { product_id: id, sku, name, price, quantity: qty };
+      }
+      renderCart();
+      showToast(`Added ${name} to cart`);
+    }
+
+    function removeFromCart(id) {
+      delete cart[id];
+      renderCart();
+    }
+
+    function renderCart() {
+      const list = document.getElementById("cart-items");
+      const entries = Object.values(cart);
+      document.getElementById("cart-count").textContent = entries.reduce((acc, i) => acc + i.quantity, 0);
+      if (entries.length === 0) {
+        list.innerHTML = '<div class="py-6 text-center text-slate-400">Add items from the catalog to place an order.</div>';
+        document.getElementById("cart-total").textContent = `${SYM}0.00`;
+        return;
+      }
+      let total = 0;
+      list.innerHTML = "";
+      entries.forEach(item => {
+        total += item.price * item.quantity;
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100";
+        row.innerHTML = `<div class="min-w-0"><div class="font-semibold text-slate-900 truncate">${imsEscape(item.name)}</div><div class="font-mono text-[11px] text-slate-500">${imsEscape(item.sku)} &times; ${item.quantity}</div></div><button type="button" onclick="removeFromCart(${item.product_id})" class="text-rose-600 font-bold px-1.5">&times;</button>`;
+        list.appendChild(row);
+      });
+      document.getElementById("cart-total").textContent = `${SYM}${total.toFixed(2)}`;
+    }
+
+    document.getElementById("portal-order-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const entries = Object.values(cart);
+      if (entries.length === 0) {
+        showToast("Your cart is empty", "warning");
+        return;
+      }
+      const btn = document.getElementById("place-order-btn");
+      btn.disabled = true;
+      btn.textContent = "Placing order...";
+      try {
+        await apiRequest("/api/v1/portal/orders", {
+          method: "POST",
+          body: {
+            shipping_address: document.getElementById("ship-address").value.trim(),
+            notes: document.getElementById("ship-notes").value.trim(),
+            items: entries.map(i => ({ product_id: i.product_id, quantity: i.quantity })),
+          },
+        });
+        showToast("Order placed successfully!");
+        setTimeout(() => window.location.reload(), 500);
+      } catch (err) {
+        showToast(err.message, "error");
+        btn.disabled = false;
+        btn.textContent = "Place Order";
+      }
+    });
+  </script>
+</body>
+</html>

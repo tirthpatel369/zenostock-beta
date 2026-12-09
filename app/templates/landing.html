@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} — Unified Inventory, GST Billing &amp; Warehouse Cloud</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ["'Plus Jakarta Sans'", "Inter", "sans-serif"],
+            sans: ["Inter", "system-ui", "sans-serif"],
+            mono: ["'JetBrains Mono'", "monospace"],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body class="bg-white text-slate-900 font-sans antialiased">
+  <!-- Sticky Navbar -->
+  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5">
+        <svg class="w-9 h-9" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="10" fill="#0F172A"/>
+          <path d="M10 12L18 7.5L26 12V24L18 28.5L10 24V12Z" stroke="#E11D48" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M10 12L18 16.5L26 12M18 16.5V28.5" stroke="#14B8A6" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="font-display font-extrabold text-lg tracking-tight text-slate-900">Zeno<span class="text-[#E11D48]">Stock</span></span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700">
+        <a href="#platform" class="hover:text-[#0F766E] transition">Platform</a>
+        <a href="#warehouses" class="hover:text-[#0F766E] transition">Warehouses</a>
+        <a href="#integrations" class="hover:text-[#0F766E] transition">Integrations</a>
+        <a href="/brochure" class="hover:text-[#0F766E] transition">Product Brochure</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        {% if user %}
+          <a href="{{ '/portal' if user.role.value == 'Customer' else '/dashboard' }}"
+            class="px-4 py-2 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
+            Open {{ 'Customer Portal' if user.role.value == 'Customer' else 'Workspace' }} &rarr;
+          </a>
+        {% else %}
+          <a href="/login?type=customer" class="hidden sm:inline-flex px-3.5 py-2 rounded-full border border-slate-200 hover:border-[#0F766E] text-xs font-semibold text-slate-700 transition">
+            Customer Login
+          </a>
+          <a href="/login?type=business" class="px-3.5 py-2 text-xs font-semibold text-slate-800 hover:text-[#E11D48] transition">Business Login</a>
+          <a href="/register" class="px-5 py-2 rounded-full bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">
+            Get Started
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <!-- Original Warm Sunlit Linen-to-Mint Hero -->
+  <section class="bg-gradient-to-br from-[#FFF7ED] via-[#FFFDF9] to-[#F0FDFA] border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      <!-- Left Column -->
+      <div class="lg:col-span-6 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-teal-200 text-xs font-semibold text-[#0F766E] shadow-2xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>{{ total_skus }} Live Catalog SKUs &middot; Business ERP &amp; Customer Portal</span>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.12]">
+          Unified <span class="text-[#E11D48]">inventory</span>, GST billing, and warehouse intelligence
+        </h1>
+
+        <p class="text-base text-slate-600 max-w-xl leading-relaxed">
+          Manage suppliers, rack bins, atomic order allocations, CGST/SGST tax invoices, and multi-tab Excel audits for your business—plus a self-service storefront for your customers.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <a href="/login?type=business" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-bold shadow-md transition">
+            <span>Business Sign In</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <a href="/login?type=customer" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#0F766E] hover:bg-teal-800 text-white text-sm font-semibold shadow-sm transition">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+            <span>Customer Order Portal</span>
+          </a>
+          <a href="/brochure" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-sm font-semibold transition">
+            <i data-lucide="book-open" class="w-4 h-4 text-[#E11D48]"></i>
+            <span>Brochure</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right Column: Interactive Business / Customer Account Registration Card -->
+      <div class="lg:col-span-6">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8 max-w-md mx-auto lg:ml-auto">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h2 class="font-display text-base font-bold text-slate-900">Create your account</h2>
+            <div class="inline-flex rounded-lg bg-slate-100 p-1 text-[11px] font-semibold">
+              <button type="button" id="hero-tab-biz" onclick="setHeroType('business')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs">Business</button>
+              <button type="button" id="hero-tab-cust" onclick="setHeroType('customer')" class="px-2.5 py-1 rounded-md text-slate-500">Customer</button>
+            </div>
+          </div>
+
+          <div id="hero-err" class="hidden mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+
+          <form id="hero-signup-form" class="space-y-3">
+            <div id="hero-company-wrap" class="relative">
+              <i data-lucide="building-2" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input id="h-company" type="text" required placeholder="Company / Store Name"
+                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+            </div>
+            <div class="relative">
+              <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input id="h-fullname" type="text" required placeholder="Your Full Name"
+                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+            </div>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input id="h-email" type="email" required placeholder="Email Address"
+                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+            </div>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+              <input id="h-password" type="password" required minlength="8" placeholder="Password (min 8 chars)"
+                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <input id="h-country" type="text" value="India" readonly
+                class="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-700" />
+              <select id="h-state" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm">
+                <option value="Gujarat" data-code="24" selected>Gujarat (24)</option>
+                <option value="Maharashtra" data-code="27">Maharashtra (27)</option>
+                <option value="Karnataka" data-code="29">Karnataka (29)</option>
+                <option value="Delhi" data-code="07">Delhi (07)</option>
+              </select>
+            </div>
+            <div class="flex">
+              <span class="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-xs font-mono font-semibold text-slate-700">+91</span>
+              <input id="h-phone" type="tel" required placeholder="Mobile number"
+                class="w-full px-3 py-2.5 rounded-r-lg border border-slate-300 text-sm font-mono focus:border-[#0F766E] outline-none" />
+            </div>
+            <button type="submit" id="h-submit"
+              class="w-full py-3 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white font-bold text-xs tracking-wider uppercase shadow-sm transition">
+              Create Business Account
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Platform Pillars -->
+  <section id="platform" class="bg-[#F8FAFC] py-16 border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <span class="text-[11px] font-bold uppercase tracking-widest text-[#0F766E]">Two Portals, One Real-Time Ledger</span>
+        <h2 class="font-display text-3xl font-extrabold text-slate-900 mt-1">Built for warehouse teams and direct customers</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6">
+          <div class="w-10 h-10 rounded-xl bg-teal-50 text-[#0F766E] flex items-center justify-center mb-4">
+            <i data-lucide="boxes" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-display text-lg font-bold text-slate-900 mb-2">Batch &amp; Bin Control</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Track physical vs. committed stock across warehouse bins (`WH-AMD-A1`, `WH-SUR-B4`) with an immutable movement ledger.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6">
+          <div class="w-10 h-10 rounded-xl bg-rose-50 text-[#E11D48] flex items-center justify-center mb-4">
+            <i data-lucide="receipt" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-display text-lg font-bold text-slate-900 mb-2">GST Bills &amp; Brochures</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Auto-calculate CGST/SGST by HSN/SAC code, print customer &amp; vendor bills, and share downloadable PDF product brochures.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6">
+          <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-display text-lg font-bold text-slate-900 mb-2">Excel &amp; PDF Audit Studio</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Download 3-tab `.xlsx` workbooks with live `SUMIFS` formulas and charts, or Landscape A4 Category-grouped Audit PDFs.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Warehouse Stock Preview -->
+  <section id="warehouses" class="bg-white py-16 border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-5 space-y-4">
+        <span class="text-[11px] font-bold uppercase tracking-widest text-[#E11D48]">Live Inventory Preview</span>
+        <h2 class="font-display text-3xl font-extrabold text-slate-900">Real-time stock across every rack &amp; category</h2>
+        <p class="text-sm text-slate-600 leading-relaxed">Every sale, purchase receipt, and damage log updates inventory valuation instantaneously and triggers low-stock reorder alerts.</p>
+        <div class="pt-2 flex gap-3">
+          <a href="/brochure" class="px-5 py-2.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold transition">Explore Full Brochure</a>
+          <a href="/register?type=customer" class="px-5 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold transition">Order as Customer</a>
+        </div>
+      </div>
+      <div class="lg:col-span-7">
+        <div class="rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+          <div class="px-5 py-3.5 bg-[#0F172A] text-white flex items-center justify-between text-xs font-semibold">
+            <span>Active Catalog Snapshot</span>
+            <span class="font-mono text-teal-300">{{ total_retail | money('₹') }} Total Retail</span>
+          </div>
+          <div class="divide-y divide-slate-100 text-xs">
+            {% for p in preview_products %}
+            <div class="px-5 py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 whitespace-nowrap">{{ p.sku }}</span>
+                <span class="font-semibold text-slate-900 truncate">{{ p.name }}</span>
+              </div>
+              <div class="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                <span class="text-slate-500 hidden sm:inline">{{ p.warehouse_bin }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {% if p.is_low_stock %}bg-[#FEF3C7] text-[#92400E]{% else %}bg-[#DCFCE7] text-[#166534]{% endif %}">
+                  {{ p.current_stock }} qty
+                </span>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Integrations Strip -->
+  <section id="integrations" class="bg-[#F8FAFC] py-14 border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center">
+      <h2 class="font-display text-2xl font-extrabold text-slate-900 mb-6">Ready for Indian GST, Payments &amp; Spreadsheets</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        {% for icon, title in [
+          ('file-spreadsheet', 'GST / HSN'),
+          ('indian-rupee', 'UPI / Razorpay'),
+          ('truck', 'Dispatch Tracking'),
+          ('table', 'Excel (.xlsx)'),
+          ('scan-barcode', 'Barcode Scan')
+        ] %}
+        <div class="p-4 rounded-xl border border-slate-200 bg-white flex flex-col items-center gap-2 text-slate-600">
+          <i data-lucide="{{ icon }}" class="w-5 h-5 text-[#0F766E]"></i>
+          <span class="text-xs font-bold text-slate-900">{{ title }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Original Conversion Banner -->
+  <section class="bg-white py-16">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-5">
+      <h2 class="font-display text-3xl font-extrabold text-slate-900">Ready to streamline every shelf and invoice?</h2>
+      <p class="text-sm text-slate-600">Sign in to your Business Workspace or Customer Portal, or create a new account in seconds.</p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <a href="/register?type=business" class="px-6 py-3 rounded-full bg-[#E11D48] hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition">Create Business Account</a>
+        <a href="/register?type=customer" class="px-6 py-3 rounded-full bg-[#0F766E] hover:bg-teal-800 text-white text-sm font-bold shadow-sm transition">Create Customer Account</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer (#0B0F19) -->
+  <footer class="bg-[#0B0F19] text-slate-400 py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-xs">
+      <div class="space-y-2">
+        <div class="font-display text-base font-extrabold text-white">Zeno<span class="text-[#E11D48]">Stock</span></div>
+        <p class="leading-relaxed">Inventory management, GST billing, supplier tracking, and customer ordering.</p>
+      </div>
+      <div>
+        <div class="font-semibold text-white uppercase tracking-wider mb-3">Business</div>
+        <ul class="space-y-2">
+          <li><a href="/dashboard" class="hover:text-white">Operations Dashboard</a></li>
+          <li><a href="/inventory" class="hover:text-white">Inventory Catalog</a></li>
+          <li><a href="/orders" class="hover:text-white">Orders &amp; Bills</a></li>
+          <li><a href="/reports" class="hover:text-white">Reports &amp; Export Studio</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="font-semibold text-white uppercase tracking-wider mb-3">Customers</div>
+        <ul class="space-y-2">
+          <li><a href="/portal" class="hover:text-white">Customer Order Portal</a></li>
+          <li><a href="/brochure" class="hover:text-white">Digital Product Brochure</a></li>
+          <li><a href="/login?type=customer" class="hover:text-white">Customer Sign In</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="font-semibold text-white uppercase tracking-wider mb-3">Access</div>
+        <ul class="space-y-2">
+          <li><a href="/login?type=business" class="hover:text-white">Business Login</a></li>
+          <li><a href="/register?type=business" class="hover:text-white">Register Business</a></li>
+          <li><a href="/register?type=customer" class="hover:text-white">Register Customer</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    let heroAccountType = "business";
+    function setHeroType(t) {
+      heroAccountType = t;
+      const compWrap = document.getElementById("hero-company-wrap");
+      const compInput = document.getElementById("h-company");
+      const btn = document.getElementById("h-submit");
+      const tabB = document.getElementById("hero-tab-biz");
+      const tabC = document.getElementById("hero-tab-cust");
+      if (t === "customer") {
+        compWrap.classList.add("hidden");
+        compInput.required = false;
+        btn.textContent = "Create Customer Account";
+        tabC.className = "px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs";
+        tabB.className = "px-2.5 py-1 rounded-md text-slate-500";
+      } else {
+        compWrap.classList.remove("hidden");
+        compInput.required = true;
+        btn.textContent = "Create Business Account";
+        tabB.className = "px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs";
+        tabC.className = "px-2.5 py-1 rounded-md text-slate-500";
+      }
+    }
+
+    document.getElementById("hero-signup-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("hero-err");
+      const btn = document.getElementById("h-submit");
+      err.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Creating account...";
+      const stateSel = document.getElementById("h-state");
+      const gstCode = stateSel.options[stateSel.selectedIndex].dataset.code || "24";
+      try {
+        const res = await fetch("/api/v1/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            account_type: heroAccountType,
+            company_name: document.getElementById("h-company").value.trim(),
+            full_name: document.getElementById("h-fullname").value.trim(),
+            email: document.getElementById("h-email").value.trim(),
+            phone: "+91" + document.getElementById("h-phone").value.trim(),
+            password: document.getElementById("h-password").value,
+            country: "India",
+            state: stateSel.value,
+            gst_state_code: gstCode,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Registration failed");
+        window.location.href = data.redirect_to || "/dashboard";
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.classList.remove("hidden");
+        btn.disabled = false;
+        setHeroType(heroAccountType);
+      }
+    });
+
+    if (window.lucide) window.lucide.createIcons();
+  </script>
+</body>
+</html>

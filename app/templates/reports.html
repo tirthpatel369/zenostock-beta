@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% from "components.html" import stat_card, sku_pill, badge %}
+{% block title %}Reports &amp; Export Center — {{ app_name }}{% endblock %}
+{% block page_title %}Reports &amp; Export Center{% endblock %}
+{% block page_subtitle %}Zoho-style categorized reporting hub with styled multi-tab Excel (.xlsx) and landscape A4 PDF exports{% endblock %}
+
+{% block header_actions %}
+<a href="/api/v1/reports/export/excel?category={{ selected_category|urlencode }}&item_type={{ selected_item_type|urlencode }}&warehouse={{ selected_warehouse|urlencode }}&days={{ selected_days }}"
+  onclick="showToast('Generating Category-Grouped Excel Workbook...')"
+  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+  <span>Export Excel (.xlsx)</span>
+</a>
+<button type="button" onclick="exportAuditPdf()"
+  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-semibold shadow-sm transition">
+  <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+  <span>Export Audit PDF (.pdf)</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Categorized Report Cards Hub -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600">Inventory</span>
+      <i data-lucide="boxes" class="w-4 h-4 text-slate-400"></i>
+    </div>
+    <div class="text-sm font-bold text-slate-900 dark:text-white">Inventory Summary</div>
+    <p class="text-xs text-slate-500 mt-1">Opening, Inward, Outward &amp; Closing stock with HSN/GST</p>
+  </div>
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Valuation</span>
+      <i data-lucide="pie-chart" class="w-4 h-4 text-slate-400"></i>
+    </div>
+    <div class="text-sm font-bold text-slate-900 dark:text-white">Category &amp; Type Pivot</div>
+    <p class="text-xs text-slate-500 mt-1">Capital locked by Primary Category &rarr; Sub-Category</p>
+  </div>
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Warehousing</span>
+      <i data-lucide="barcode" class="w-4 h-4 text-slate-400"></i>
+    </div>
+    <div class="text-sm font-bold text-slate-900 dark:text-white">Batch &amp; Bin Tracking</div>
+    <p class="text-xs text-slate-500 mt-1">Batch serial numbers &amp; rack bin locations</p>
+  </div>
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Audit &amp; Tax</span>
+      <i data-lucide="receipt" class="w-4 h-4 text-slate-400"></i>
+    </div>
+    <div class="text-sm font-bold text-slate-900 dark:text-white">GST &amp; Movement Ledger</div>
+    <p class="text-xs text-slate-500 mt-1">Exportable <a href="/api/v1/stock-movements/export" class="text-indigo-600 underline">CSV ledger</a> &amp; <a href="/orders" class="text-indigo-600 underline">GST Bills</a></p>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" action="/reports" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-6 shadow-sm flex flex-wrap items-center gap-3">
+  <select name="category" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+    <option value="">All Categories</option>
+    {% for cat in categories %}
+    <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+    {% endfor %}
+  </select>
+  <select name="item_type" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+    <option value="">All Item Types</option>
+    {% for sub in sub_categories %}
+    <option value="{{ sub }}" {% if selected_item_type == sub %}selected{% endif %}>{{ sub }}</option>
+    {% endfor %}
+  </select>
+  <select name="warehouse" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+    <option value="">All Warehouse Bins</option>
+    {% for wh in warehouses %}
+    <option value="{{ wh }}" {% if selected_warehouse == wh %}selected{% endif %}>{{ wh }}</option>
+    {% endfor %}
+  </select>
+  <select name="days" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm">
+    <option value="7" {% if selected_days == 7 %}selected{% endif %}>Last 7 Days</option>
+    <option value="30" {% if selected_days == 30 %}selected{% endif %}>Last 30 Days</option>
+    <option value="90" {% if selected_days == 90 %}selected{% endif %}>Last 90 Days</option>
+    <option value="365" {% if selected_days == 365 %}selected{% endif %}>Last 365 Days</option>
+  </select>
+  <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 text-white text-xs font-semibold">Apply Filters</button>
+  <a href="/reports" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">Reset</a>
+</form>
+
+<!-- Report Metadata Header Banner -->
+<div class="bg-slate-900 text-white rounded-xl p-5 mb-6 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <div class="text-sm font-bold">{{ report.meta.company_name }} &middot; <span class="font-mono text-amber-300">GSTIN {{ report.meta.gstin }}</span></div>
+    <div class="text-xs text-slate-300 mt-1">
+      Warehouse: {{ report.meta.warehouse_filter }} &middot; Category: {{ report.meta.category_filter }} &middot; Range: {{ report.meta.date_range }}
+    </div>
+    <div class="text-[11px] text-slate-400 mt-0.5 font-mono">Generated by {{ report.meta.generated_by }} at {{ report.meta.generated_at }}</div>
+  </div>
+  <div class="flex items-center gap-6 text-right font-mono">
+    <div>
+      <div class="text-[11px] text-slate-400 uppercase">Total Units</div>
+      <div class="text-xl font-bold">{{ report.summary.total_units }}</div>
+    </div>
+    <div>
+      <div class="text-[11px] text-slate-400 uppercase">Total Valuation</div>
+      <div class="text-xl font-bold text-emerald-400">{{ report.summary.total_valuation | money(currency_symbol) }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Granular Master Inventory Preview Table -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
+  <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Master Inventory Records Preview (15 Audit Columns)</h2>
+    <span class="text-xs font-mono text-slate-500">{{ report.records|length }} SKUs</span>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+      <thead class="bg-slate-50 dark:bg-slate-800/80 uppercase text-slate-500 dark:text-slate-400">
+        <tr>
+          <th class="px-3.5 py-2.5 text-left font-semibold">SKU</th>
+          <th class="px-3.5 py-2.5 text-left font-semibold">Item Name</th>
+          <th class="px-3.5 py-2.5 text-left font-semibold">Category / Type</th>
+          <th class="px-3.5 py-2.5 text-left font-semibold">HSN / Batch</th>
+          <th class="px-3.5 py-2.5 text-left font-semibold">Bin</th>
+          <th class="px-3.5 py-2.5 text-right font-semibold">Open</th>
+          <th class="px-3.5 py-2.5 text-right font-semibold">In (+)</th>
+          <th class="px-3.5 py-2.5 text-right font-semibold">Out (-)</th>
+          <th class="px-3.5 py-2.5 text-right font-semibold">Close</th>
+          <th class="px-3.5 py-2.5 text-right font-semibold">Unit Cost</th>
+          <th class="px-3.5 py-2.5 text-right font-semibold">GST</th>
+          <th class="px-3.5 py-2.5 text-right font-semibold">Valuation</th>
+          <th class="px-3.5 py-2.5 text-left font-semibold">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for r in report.records %}
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          <td class="px-3.5 py-2.5">{{ sku_pill(r.sku) }}</td>
+          <td class="px-3.5 py-2.5 font-medium text-slate-900 dark:text-slate-100">{{ r.name }}</td>
+          <td class="px-3.5 py-2.5 text-slate-600 dark:text-slate-400">{{ r.category }} &middot; <span class="text-indigo-600 dark:text-indigo-400">{{ r.sub_category }}</span></td>
+          <td class="px-3.5 py-2.5 font-mono text-slate-500">{{ r.hsn_code }}<br/>{{ r.batch_number }}</td>
+          <td class="px-3.5 py-2.5 font-mono text-slate-600 dark:text-slate-300">{{ r.warehouse_bin }}</td>
+          <td class="px-3.5 py-2.5 text-right font-mono">{{ r.opening_stock }}</td>
+          <td class="px-3.5 py-2.5 text-right font-mono text-emerald-600">+{{ r.inward }}</td>
+          <td class="px-3.5 py-2.5 text-right font-mono text-rose-600">-{{ r.outward }}</td>
+          <td class="px-3.5 py-2.5 text-right font-mono font-bold text-slate-900 dark:text-white">{{ r.closing_stock }}</td>
+          <td class="px-3.5 py-2.5 text-right font-mono">{{ r.unit_cost | money(currency_symbol) }}</td>
+          <td class="px-3.5 py-2.5 text-right font-mono">{{ "%.0f"|format(r.gst_rate) }}%</td>
+          <td class="px-3.5 py-2.5 text-right font-mono font-bold">{{ r.total_valuation | money(currency_symbol) }}</td>
+          <td class="px-3.5 py-2.5">
+            {% if r.stock_status == 'Out of Stock' %}{{ badge(r.stock_status, 'danger') }}
+            {% elif r.stock_status == 'Low Stock' %}{{ badge(r.stock_status, 'warning') }}
+            {% else %}{{ badge(r.stock_status, 'success') }}{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Category & Type Pivot Card -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+  <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Category &amp; Item Type Capital Pivot</h2>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+      <thead class="bg-slate-50 dark:bg-slate-800/80 uppercase text-slate-500">
+        <tr>
+          <th class="px-5 py-2.5 text-left font-semibold">Primary Category</th>
+          <th class="px-5 py-2.5 text-left font-semibold">Sub-Category / Type</th>
+          <th class="px-5 py-2.5 text-right font-semibold">SKUs</th>
+          <th class="px-5 py-2.5 text-right font-semibold">Total Units</th>
+          <th class="px-5 py-2.5 text-right font-semibold">Capital Locked</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for p in report.pivot %}
+        <tr>
+          <td class="px-5 py-2.5 font-semibold text-slate-900 dark:text-white">{{ p.category }}</td>
+          <td class="px-5 py-2.5 text-slate-600 dark:text-slate-300">{{ p.sub_category }}</td>
+          <td class="px-5 py-2.5 text-right font-mono">{{ p.sku_count }}</td>
+          <td class="px-5 py-2.5 text-right font-mono">{{ p.total_units }}</td>
+          <td class="px-5 py-2.5 text-right font-mono font-bold text-indigo-700 dark:text-indigo-400">{{ p.total_valuation | money(currency_symbol) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
+<script>
+  const REPORT_DATA = {{ report | tojson }};
+
+  function exportAuditPdf() {
+    showToast("Generating Category-Grouped Audit PDF...");
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const m = REPORT_DATA.meta;
+    const cur = m.currency_code + " ";
+
+    doc.setFontSize(14);
+    doc.text(`${m.company_name} — Inventory Audit & Valuation Report`, 14, 14);
+    doc.setFontSize(8.5);
+    doc.text(`GSTIN: ${m.gstin} | Warehouse: ${m.warehouse_filter} | Category: ${m.category_filter} | Period: ${m.date_range}`, 14, 20);
+    doc.text(`Generated By: ${m.generated_by} | Timestamp: ${m.generated_at}`, 14, 25);
+
+    // Group rows by Category with bold divider rows
+    const bodyRows = [];
+    let lastCategory = null;
+    REPORT_DATA.records.forEach((r) => {
+      if (r.category !== lastCategory) {
+        lastCategory = r.category;
+        bodyRows.push([
+          {
+            content: `CATEGORY: ${r.category.toUpperCase()}`,
+            colSpan: 14,
+            styles: { fillColor: [226, 232, 240], textColor: [15, 23, 42], fontStyle: "bold" }
+          }
+        ]);
+      }
+      bodyRows.push([
+        r.sku,
+        r.name,
+        r.sub_category,
+        r.hsn_code,
+        r.batch_number,
+        r.warehouse_bin,
+        r.opening_stock,
+        "+" + r.inward,
+        "-" + r.outward,
+        r.closing_stock,
+        cur + r.unit_cost.toFixed(2),
+        r.gst_rate.toFixed(0) + "%",
+        cur + r.total_valuation.toFixed(2),
+        r.stock_status
+      ]);
+    });
+
+    doc.autoTable({
+      startY: 30,
+      head: [[
+        "SKU", "Item Name", "Type", "HSN", "Batch", "Bin",
+        "Open", "In", "Out", "Close", "Cost", "GST%", "Valuation", "Status"
+      ]],
+      body: bodyRows,
+      theme: "striped",
+      headStyles: { fillColor: [15, 23, 42], fontSize: 7.5 },
+      styles: { fontSize: 7, cellPadding: 1.8 },
+      showHead: "everyPage",
+    });
+
+    const y = doc.lastAutoTable.finalY + 10;
+    doc.setFontSize(10);
+    doc.text(`Grand Total Units: ${REPORT_DATA.summary.total_units}   |   Grand Total Valuation: ${cur}${REPORT_DATA.summary.total_valuation.toFixed(2)}`, 14, y);
+    doc.setFontSize(9);
+    doc.text("Authorized Signatory", 242, y + 14);
+    doc.line(235, y + 10, 282, y + 10);
+
+    doc.save("zenostock-audit-report.pdf");
+    showToast("Landscape A4 Audit PDF exported");
+  }
+</script>
+{% endblock %}

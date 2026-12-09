@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Suppliers &amp; Vendors — {{ app_name }}{% endblock %}
+{% block page_title %}Suppliers &amp; Vendors{% endblock %}
+{% block page_subtitle %}Manage vendor contacts, payment terms, and product sourcing relationships{% endblock %}
+
+{% block header_actions %}
+{% if is_manager_or_admin %}
+<button type="button" onclick="openSupplierModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+  <span>Add Supplier</span>
+</button>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+      <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left font-semibold">Vendor Name</th>
+          <th class="px-5 py-3 text-left font-semibold">Contact Person</th>
+          <th class="px-5 py-3 text-left font-semibold">Email &amp; Phone</th>
+          <th class="px-5 py-3 text-left font-semibold">Payment Terms</th>
+          <th class="px-5 py-3 text-left font-semibold">Address</th>
+          <th class="px-5 py-3 text-right font-semibold">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for s in suppliers %}
+        <tr class="{% if not s.is_active %}opacity-50{% endif %} hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+          <td class="px-5 py-3.5 font-semibold text-slate-900 dark:text-white">
+            <div class="flex items-center gap-2">
+              <span>{{ s.vendor_name }}</span>
+              {% if not s.is_active %}{{ badge("INACTIVE", "neutral") }}{% endif %}
+            </div>
+          </td>
+          <td class="px-5 py-3.5 text-slate-700 dark:text-slate-300">{{ s.contact_person }}</td>
+          <td class="px-5 py-3.5 text-xs">
+            <div class="text-slate-900 dark:text-slate-200">{{ s.email }}</div>
+            <div class="text-slate-500 font-mono">{{ s.phone }}</div>
+          </td>
+          <td class="px-5 py-3.5">{{ badge(s.payment_terms, "indigo") }}</td>
+          <td class="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate">{{ s.address or "—" }}</td>
+          <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
+            {% if is_manager_or_admin %}
+            <button type="button" onclick="editSupplierById({{ s.id }})"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold">
+              Edit
+            </button>
+            <button type="button" onclick="deleteSupplierById({{ s.id }})"
+              class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-semibold">
+              Delete
+            </button>
+            {% else %}
+            <span class="text-xs text-slate-400">Read-only</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="px-6 py-10 text-center text-slate-500">No suppliers configured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Supplier Modal -->
+<div id="supplier-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-lg w-full p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="sup-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Add Supplier</h3>
+      <button type="button" onclick="closeModal('supplier-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="supplier-form" class="space-y-4">
+      <input type="hidden" id="sup-id" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Vendor Name *</label>
+        <input id="sup-name" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Contact Person *</label>
+          <input id="sup-contact" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Terms *</label>
+          <input id="sup-terms" type="text" value="Net 30" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Email *</label>
+          <input id="sup-email" type="email" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone *</label>
+          <input id="sup-phone" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Address</label>
+        <textarea id="sup-address" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"></textarea>
+      </div>
+      <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <input id="sup-active" type="checkbox" checked class="rounded border-slate-300 text-indigo-600" />
+        <span>Active Supplier</span>
+      </label>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeModal('supplier-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Save Supplier</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openSupplierModal() {
+    document.getElementById("sup-modal-title").textContent = "Add Supplier";
+    document.getElementById("sup-id").value = "";
+    document.getElementById("supplier-form").reset();
+    document.getElementById("sup-active").checked = true;
+    openModal("supplier-modal");
+  }
+
+  function openEditSupplier(s) {
+    document.getElementById("sup-modal-title").textContent = "Edit Supplier";
+    document.getElementById("sup-id").value = s.id;
+    document.getElementById("sup-name").value = s.vendor_name;
+    document.getElementById("sup-contact").value = s.contact_person;
+    document.getElementById("sup-email").value = s.email;
+    document.getElementById("sup-phone").value = s.phone;
+    document.getElementById("sup-address").value = s.address || "";
+    document.getElementById("sup-terms").value = s.payment_terms;
+    document.getElementById("sup-active").checked = s.is_active;
+    openModal("supplier-modal");
+  }
+
+  document.getElementById("supplier-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("sup-id").value;
+    const payload = {
+      vendor_name: document.getElementById("sup-name").value.trim(),
+      contact_person: document.getElementById("sup-contact").value.trim(),
+      email: document.getElementById("sup-email").value.trim(),
+      phone: document.getElementById("sup-phone").value.trim(),
+      address: document.getElementById("sup-address").value.trim(),
+      payment_terms: document.getElementById("sup-terms").value.trim(),
+      is_active: document.getElementById("sup-active").checked,
+    };
+    try {
+      if (id) {
+        await apiRequest(`/api/v1/suppliers/${id}`, { method: "PATCH", body: payload });
+        showToast("Supplier updated");
+      } else {
+        await apiRequest("/api/v1/suppliers", { method: "POST", body: payload });
+        showToast("Supplier created");
+      }
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  const SUPPLIERS_MAP = {
+    {% for s in suppliers %}
+    {{ s.id }}: {{ {
+      "id": s.id,
+      "vendor_name": s.vendor_name,
+      "contact_person": s.contact_person,
+      "email": s.email,
+      "phone": s.phone,
+      "address": s.address,
+      "payment_terms": s.payment_terms,
+      "is_active": s.is_active
+    } | tojson }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  function editSupplierById(id) {
+    const s = SUPPLIERS_MAP[id];
+    if (s) openEditSupplier(s);
+  }
+
+  function deleteSupplierById(id) {
+    const s = SUPPLIERS_MAP[id];
+    if (s) deleteSupplier(s.id, s.vendor_name);
+  }
+
+  async function deleteSupplier(id, name) {
+    const ok = await imsConfirm({
+      title: `Delete Supplier`,
+      message: `Are you sure you want to delete "${name}"?`,
+      confirmText: "Delete Supplier",
+      confirmTone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/v1/suppliers/${id}`, { method: "DELETE" });
+      showToast("Supplier deleted");
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      if (err.message && err.message.toLowerCase().includes("deactivate")) {
+        const deact = await imsConfirm({
+          title: `Cannot Delete Referenced Supplier`,
+          message: `${err.message} Would you like to mark "${name}" as Inactive instead?`,
+          confirmText: "Deactivate",
+          confirmTone: "primary",
+        });
+        if (deact) {
+          try {
+            await apiRequest(`/api/v1/suppliers/${id}`, { method: "PATCH", body: { is_active: false } });
+            showToast(`Marked "${name}" as inactive`);
+            setTimeout(() => window.location.reload(), 450);
+          } catch (patchErr) {
+            showToast(patchErr.message, "error");
+          }
+        }
+        return;
+      }
+      showToast(err.message, "error");
+    }
+  }
+</script>
+{% endblock %}

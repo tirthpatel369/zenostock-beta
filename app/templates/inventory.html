@@ -1,0 +1,750 @@
+{% extends "base.html" %}
+{% from "components.html" import sku_pill, badge %}
+{% block title %}Inventory Catalog — {{ app_name }}{% endblock %}
+{% block page_title %}Smart Inventory Catalog{% endblock %}
+{% block page_subtitle %}Segmented stock controls, warehouse bins, HSN/GST metadata, and slide-over adjustment drawer{% endblock %}
+
+{% block header_actions %}
+{% if is_manager_or_admin %}
+<button type="button" onclick="openProductModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-all duration-200">
+  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+  <span>Add Product</span>
+</button>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- Top Control Bar: Segmented Status Pills + Category / Item Type / Warehouse + Quick Scan -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-5 space-y-3">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <!-- Segmented Filter Pills -->
+    <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 text-xs font-semibold">
+      {% for st_key, st_label in [('all', 'All Items'), ('In Stock', 'In Stock'), ('Low Stock', 'Low Stock'), ('Out of Stock', 'Out of Stock')] %}
+      <button type="button" data-status-pill="{{ st_key }}" onclick="setStatusFilter('{{ st_key }}')"
+        class="status-pill px-3 py-1.5 rounded-md transition-all duration-200 {% if (low_stock_only and st_key == 'Low Stock') or (not low_stock_only and st_key == 'all') %}bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs{% else %}text-slate-500 dark:text-slate-400{% endif %}">
+        {{ st_label }}
+      </button>
+      {% endfor %}
+    </div>
+
+    <!-- Barcode / SKU Quick-Scan Input -->
+    <div class="relative min-w-[240px]">
+      <i data-lucide="scan-barcode" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+      <input id="quick-scan-input" type="text" value="{{ search }}" oninput="applyClientFilters()"
+        onkeydown="if(event.key==='Enter'){ event.preventDefault(); openFirstMatchedDrawer(); }"
+        placeholder="Scan Barcode / SKU or search..."
+        class="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none" />
+    </div>
+  </div>
+
+  <!-- Dropdown Filters -->
+  <div class="flex flex-wrap items-center gap-2.5 text-xs">
+    <select id="filter-category" onchange="applyClientFilters()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+      <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <select id="filter-type" onchange="applyClientFilters()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+      <option value="">All Item Types</option>
+      {% for sub in sub_categories %}
+      <option value="{{ sub }}">{{ sub }}</option>
+      {% endfor %}
+    </select>
+    <select id="filter-warehouse" onchange="applyClientFilters()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+      <option value="">All Warehouses</option>
+      {% for wh in warehouses %}
+      <option value="{{ wh }}">{{ wh }}</option>
+      {% endfor %}
+    </select>
+    <button type="button" onclick="resetCatalogFilters()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold">
+      Reset Filters
+    </button>
+  </div>
+</div>
+
+<!-- Floating Bulk Action Bar -->
+<div id="bulk-bar" class="hidden mb-4 px-4 py-2.5 rounded-xl bg-[#0F172A] border border-slate-700 text-white flex flex-wrap items-center justify-between gap-3 shadow-lg">
+  <div class="text-xs font-medium flex items-center gap-2">
+    <span id="bulk-count" class="px-2 py-0.5 rounded-full bg-indigo-500 font-mono font-bold">0</span>
+    <span>products selected</span>
+  </div>
+  <div class="flex items-center gap-2">
+    <button type="button" onclick="exportSelectedProductsCsv()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">
+      <i data-lucide="download" class="w-3.5 h-3.5"></i>
+      <span>Export CSV</span>
+    </button>
+    <button type="button" onclick="bulkCreatePO()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold">
+      <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>
+      <span>Bulk Create PO</span>
+    </button>
+  </div>
+</div>
+
+<!-- High-Clarity Data Table -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-visible">
+  <div class="overflow-x-auto max-h-[65vh]">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+      <thead class="bg-slate-50 dark:bg-slate-800/90 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <tr>
+          <th class="px-3 py-3 text-left w-8">
+            <input type="checkbox" id="select-all-products" onchange="toggleSelectAllProducts(this)" class="rounded border-slate-300 text-indigo-600" />
+          </th>
+          <th class="px-3 py-3 text-left font-semibold">SKU</th>
+          <th class="px-3 py-3 text-left font-semibold">Item Name &amp; HSN</th>
+          <th class="px-3 py-3 text-left font-semibold">Category</th>
+          <th class="px-3 py-3 text-left font-semibold">Item Type</th>
+          <th class="px-3 py-3 text-left font-semibold">Warehouse / Rack</th>
+          <th class="px-3 py-3 text-right font-semibold">Physical</th>
+          <th class="px-3 py-3 text-right font-semibold">Committed</th>
+          <th class="px-3 py-3 text-right font-semibold">Available</th>
+          <th class="px-3 py-3 text-right font-semibold">Unit Cost</th>
+          <th class="px-3 py-3 text-right font-semibold">GST</th>
+          <th class="px-3 py-3 text-right font-semibold">Total Value</th>
+          <th class="px-3 py-3 text-left font-semibold">Status</th>
+          <th class="px-3 py-3 text-right font-semibold">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="inventory-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for p in products %}
+        {% set committed = committed_by_pid.get(p.id, 0) %}
+        {% set available = [0, p.current_stock - committed]|max %}
+        {% set total_val = p.cost_price * p.current_stock %}
+        {% set moves_count = moves_by_pid.get(p.id, 0) %}
+        {% set item_payload = {
+          "id": p.id,
+          "sku": p.sku,
+          "name": p.name,
+          "description": p.description,
+          "category": p.category,
+          "sub_category": p.sub_category,
+          "hsn_code": p.hsn_code,
+          "gst_rate": p.gst_rate|float,
+          "batch_number": p.batch_number,
+          "warehouse_bin": p.warehouse_bin,
+          "unit_price": p.unit_price|float,
+          "cost_price": p.cost_price|float,
+          "current_stock": p.current_stock,
+          "committed": committed,
+          "available": available,
+          "moves_count": moves_count,
+          "reorder_point": p.reorder_point,
+          "primary_supplier_id": p.primary_supplier_id,
+          "secondary_supplier_id": p.secondary_supplier_id,
+          "primary_supplier": p.primary_supplier.vendor_name if p.primary_supplier else "Unassigned",
+          "secondary_supplier": p.secondary_supplier.vendor_name if p.secondary_supplier else "None",
+          "stock_status": p.stock_status,
+          "is_active": p.is_active
+        } %}
+        <tr class="inv-row hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-all duration-200 cursor-pointer"
+            onclick="if(!event.target.closest('input,button,a,[data-dropdown-root]')) openItemDrawerById({{ p.id }})"
+            data-id="{{ p.id }}"
+            data-sku="{{ p.sku }}"
+            data-name="{{ p.name }}"
+            data-category="{{ p.category }}"
+            data-type="{{ p.sub_category }}"
+            data-warehouse="{{ p.warehouse_bin }}"
+            data-status="{{ p.stock_status }}"
+            data-stock="{{ p.current_stock }}"
+            data-reorder="{{ p.reorder_point }}"
+            data-unit-price="{{ p.unit_price }}"
+            data-cost-price="{{ p.cost_price }}">
+          <td class="px-3 py-3">
+            <input type="checkbox" class="prod-checkbox rounded border-slate-300 text-indigo-600" value="{{ p.id }}" onchange="updateBulkSelection()" />
+          </td>
+          <td class="px-3 py-3 whitespace-nowrap">{{ sku_pill(p.sku) }}</td>
+          <td class="px-3 py-3">
+            <div class="font-semibold text-slate-900 dark:text-slate-100">{{ p.name }}</div>
+            <div class="font-mono text-[11px] text-slate-400">HSN {{ p.hsn_code }} &middot; {{ p.batch_number }}</div>
+          </td>
+          <td class="px-3 py-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">{{ p.category }}</td>
+          <td class="px-3 py-3 whitespace-nowrap">{{ badge(p.sub_category, "indigo") }}</td>
+          <td class="px-3 py-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">{{ p.warehouse_bin }}</td>
+          <td class="px-3 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">{{ p.current_stock }}</td>
+          <td class="px-3 py-3 text-right font-mono tabular-nums text-slate-500">{{ committed }}</td>
+          <td class="px-3 py-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white">{{ available }}</td>
+          <td class="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">{{ p.cost_price | money(currency_symbol) }}</td>
+          <td class="px-3 py-3 text-right font-mono tabular-nums text-slate-500">{{ "%.0f"|format(p.gst_rate) }}%</td>
+          <td class="px-3 py-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap">{{ total_val | money(currency_symbol) }}</td>
+          <td class="px-3 py-3 whitespace-nowrap">
+            {% if p.stock_status == 'Out of Stock' %}
+              {{ badge("Out of Stock", "danger") }}
+            {% elif p.stock_status == 'Low Stock' %}
+              {{ badge("Low Stock", "warning") }}
+            {% else %}
+              {{ badge("In Stock", "success") }}
+            {% endif %}
+          </td>
+          <td class="px-3 py-3 text-right whitespace-nowrap">
+            <div class="relative inline-block text-left" data-dropdown-root>
+              <button type="button" onclick="toggleDropdown('row-menu-{{ p.id }}', event)" title="Row actions"
+                class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i data-lucide="more-vertical" class="w-3.5 h-3.5"></i>
+              </button>
+              <div id="row-menu-{{ p.id }}" data-dropdown-menu
+                class="hidden absolute right-0 mt-1.5 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl z-40 py-1 text-left">
+                <button type="button" onclick="openItemDrawerById({{ p.id }})"
+                  class="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="panel-right-open" class="w-3.5 h-3.5 text-indigo-500"></i>
+                  <span>Inspect &amp; Adjust</span>
+                </button>
+                <a href="/orders?tab=purchase&reorder_product={{ p.id }}"
+                  class="flex items-center gap-2 px-3.5 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="shopping-cart" class="w-3.5 h-3.5 text-emerald-500"></i>
+                  <span>Create PO</span>
+                </a>
+                <a href="/movements?product_id={{ p.id }}"
+                  class="flex items-center gap-2 px-3.5 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="history" class="w-3.5 h-3.5 text-slate-400"></i>
+                  <span>Movement History</span>
+                </a>
+                {% if is_manager_or_admin %}
+                <button type="button" onclick="openEditProductById({{ p.id }})"
+                  class="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5 text-slate-400"></i>
+                  <span>Edit Product</span>
+                </button>
+                <button type="button" onclick="deleteProductById({{ p.id }})"
+                  class="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Delete Product</span>
+                </button>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="14" class="px-6 py-10 text-center text-slate-500">No products found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination Footer -->
+  <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+    <div id="inv-page-info" class="font-mono">Showing 0 of 0 items</div>
+    <div class="flex items-center gap-2">
+      <select id="inv-page-size" onchange="invPageSizeChanged()" class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs">
+        <option value="10" selected>10 / page</option>
+        <option value="25">25 / page</option>
+        <option value="50">50 / page</option>
+      </select>
+      <button type="button" id="inv-prev" onclick="changeInvPage(-1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-40">Prev</button>
+      <button type="button" id="inv-next" onclick="changeInvPage(1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-40">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Product Modal -->
+<div id="product-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-xl w-full p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="product-modal-title" class="font-display text-base font-bold text-slate-900 dark:text-white">Add Product</h3>
+      <button type="button" onclick="closeModal('product-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="product-form" class="space-y-4">
+      <input type="hidden" id="prod-id" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">SKU (blank = auto-generate)</label>
+          <input id="prod-sku" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" placeholder="Auto-generated" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category *</label>
+          <input id="prod-category" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" placeholder="Hardware" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Product Name *</label>
+        <input id="prod-name" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Item Type</label>
+          <input id="prod-subcat" type="text" value="Finished Goods" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">HSN / SAC Code</label>
+          <input id="prod-hsn" type="text" value="84710000" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">GST Rate (%)</label>
+          <input id="prod-gst" type="number" step="0.01" min="0" max="28" value="18.00" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Batch / Serial No.</label>
+          <input id="prod-batch" type="text" value="BATCH-2026-01" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Warehouse &amp; Rack Bin</label>
+          <input id="prod-bin" type="text" value="WH-AMD-A1" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Description</label>
+        <textarea id="prod-desc" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"></textarea>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Unit Price ({{ currency_symbol }})*</label>
+          <input id="prod-unit-price" type="number" step="0.01" min="0" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Cost Price ({{ currency_symbol }})*</label>
+          <input id="prod-cost-price" type="number" step="0.01" min="0" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Reorder Point *</label>
+          <input id="prod-reorder" type="number" min="0" value="10" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+        <div id="prod-stock-wrapper">
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Initial Stock *</label>
+          <input id="prod-stock" type="number" min="0" value="0" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Primary Supplier</label>
+          <select id="prod-primary-sup" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm bg-white dark:bg-slate-950">
+            <option value="">None</option>
+            {% for s in suppliers %}
+            <option value="{{ s.id }}">{{ s.vendor_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Secondary Supplier</label>
+          <select id="prod-secondary-sup" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm bg-white dark:bg-slate-950">
+            <option value="">None</option>
+            {% for s in suppliers %}
+            <option value="{{ s.id }}">{{ s.vendor_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeModal('product-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Save Product</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 480px Odoo-Style Slide-Over Detail Drawer with Smart Buttons & Inline Stock IN/OUT -->
+<div id="item-drawer" onclick="if(event.target===this) closeItemDrawer()"
+  class="fixed inset-0 z-50 hidden justify-end bg-slate-950/50 backdrop-blur-xs transition-all duration-200">
+  <div class="w-full max-w-[480px] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 h-full p-6 flex flex-col justify-between overflow-y-auto shadow-2xl">
+    <div class="space-y-5">
+      <!-- Header -->
+      <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <span id="drw-sku" class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 inline-block mb-1.5"></span>
+          <h3 id="drw-name" class="font-display text-lg font-bold text-slate-900 dark:text-white"></h3>
+          <p id="drw-cat" class="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeItemDrawer()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">&times;</button>
+      </div>
+
+      <!-- Odoo Top Smart Buttons -->
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+          <div id="drw-smart-onhand" class="font-mono text-lg font-bold text-slate-900 dark:text-white tabular-nums">0</div>
+          <div class="text-[11px] text-slate-500">On Hand</div>
+        </div>
+        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+          <div id="drw-smart-forecast" class="font-mono text-lg font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">0</div>
+          <div class="text-[11px] text-slate-500">Available</div>
+        </div>
+        <a id="drw-hist-link" href="/movements" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 hover:border-indigo-400 transition">
+          <div id="drw-smart-moves" class="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">0</div>
+          <div class="text-[11px] text-slate-500">Stock Moves</div>
+        </a>
+      </div>
+
+      <!-- Description & Specs -->
+      <div class="space-y-3 text-xs">
+        <p id="drw-desc" class="text-slate-600 dark:text-slate-400 leading-relaxed"></p>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            <div class="text-slate-400">Unit Cost / MRP</div>
+            <div id="drw-price" class="font-mono font-bold text-sm mt-0.5"></div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            <div class="text-slate-400">HSN / GST</div>
+            <div id="drw-hsn" class="font-mono font-semibold mt-0.5"></div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            <div class="text-slate-400">Batch / Warehouse Bin</div>
+            <div id="drw-bin" class="font-mono font-semibold mt-0.5"></div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+            <div class="text-slate-400">Primary Supplier</div>
+            <div id="drw-sup1" class="font-semibold mt-0.5 truncate"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline Quick Stock IN / OUT Adjustment Widget -->
+      <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-3">
+        <div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-sky-500"></i>
+          <span>Quick Stock IN / OUT Adjustment</span>
+        </div>
+        <form id="drawer-adjust-form" class="space-y-2.5">
+          <input type="hidden" id="drw-product-id" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="drw-adj-type" class="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+              <option value="Inbound">Stock IN (+)</option>
+              <option value="Outbound">Stock OUT (-)</option>
+              <option value="Damage">Damage (-)</option>
+              <option value="Return">Return (+)</option>
+            </select>
+            <input id="drw-adj-qty" type="number" min="1" value="5" required class="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono" placeholder="Qty" />
+          </div>
+          <input id="drw-adj-reason" type="text" required minlength="3" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" placeholder="Reason (e.g. Cycle count, shelf restock)" />
+          <button type="submit" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">
+            Apply Stock Movement
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+      {% if is_manager_or_admin %}
+      <button type="button" id="drw-edit-btn" class="flex-1 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+        Edit Specs
+      </button>
+      {% endif %}
+      <a id="drw-po-link" href="/orders" class="flex-1 text-center py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+        Create Purchase Order
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CURRENCY_SYM = {{ currency_symbol | tojson }};
+  const PRODUCTS_MAP = {
+    {% for row in product_rows %}
+    {% set p = row.product %}
+    {% set item_payload = {
+      "id": p.id,
+      "sku": p.sku,
+      "name": p.name,
+      "description": p.description,
+      "category": p.category,
+      "sub_category": p.sub_category,
+      "hsn_code": p.hsn_code,
+      "gst_rate": p.gst_rate|float,
+      "batch_number": p.batch_number,
+      "warehouse_bin": p.warehouse_bin,
+      "unit_price": p.unit_price|float,
+      "cost_price": p.cost_price|float,
+      "current_stock": p.current_stock,
+      "committed": row.committed,
+      "available": row.available,
+      "moves_count": row.moves_count,
+      "reorder_point": p.reorder_point,
+      "primary_supplier_id": p.primary_supplier_id,
+      "secondary_supplier_id": p.secondary_supplier_id,
+      "primary_supplier": p.primary_supplier.vendor_name if p.primary_supplier else "Unassigned",
+      "secondary_supplier": p.secondary_supplier.vendor_name if p.secondary_supplier else "None",
+      "stock_status": p.stock_status,
+      "is_active": p.is_active
+    } %}
+    {{ p.id }}: {{ item_payload | tojson }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  };
+  let activeStatusPill = {{ ('Low Stock' if low_stock_only else 'all') | tojson }};
+  let invPage = 1;
+  let invPageSize = 10;
+  let currentDrawerPayload = null;
+
+  function setStatusFilter(status) {
+    activeStatusPill = status;
+    document.querySelectorAll(".status-pill").forEach((btn) => {
+      const on = btn.dataset.statusPill === status;
+      btn.className = on
+        ? "status-pill px-3 py-1.5 rounded-md transition-all duration-200 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
+        : "status-pill px-3 py-1.5 rounded-md transition-all duration-200 text-slate-500 dark:text-slate-400";
+    });
+    invPage = 1;
+    applyClientFilters();
+  }
+
+  function resetCatalogFilters() {
+    document.getElementById("quick-scan-input").value = "";
+    document.getElementById("filter-category").value = "";
+    document.getElementById("filter-type").value = "";
+    document.getElementById("filter-warehouse").value = "";
+    setStatusFilter("all");
+  }
+
+  function applyClientFilters() {
+    const q = (document.getElementById("quick-scan-input").value || "").trim().toLowerCase();
+    const cat = document.getElementById("filter-category").value;
+    const typ = document.getElementById("filter-type").value;
+    const wh = document.getElementById("filter-warehouse").value;
+
+    const allRows = Array.from(document.querySelectorAll(".inv-row"));
+    const matching = allRows.filter((r) => {
+      const mQ = !q || r.dataset.sku.toLowerCase().includes(q) || r.dataset.name.toLowerCase().includes(q);
+      const mCat = !cat || r.dataset.category === cat;
+      const mTyp = !typ || r.dataset.type === typ;
+      const mWh = !wh || r.dataset.warehouse === wh;
+      const mSt = activeStatusPill === "all" || r.dataset.status === activeStatusPill;
+      return mQ && mCat && mTyp && mWh && mSt;
+    });
+
+    const total = matching.length;
+    const totalPages = Math.max(1, Math.ceil(total / invPageSize));
+    if (invPage > totalPages) invPage = totalPages;
+    const start = (invPage - 1) * invPageSize;
+    const end = start + invPageSize;
+
+    allRows.forEach((r) => r.classList.add("hidden"));
+    matching.slice(start, end).forEach((r) => r.classList.remove("hidden"));
+
+    const showingStart = total === 0 ? 0 : start + 1;
+    const showingEnd = Math.min(end, total);
+    document.getElementById("inv-page-info").textContent = `Showing ${showingStart}–${showingEnd} of ${total} items`;
+    document.getElementById("inv-prev").disabled = invPage <= 1;
+    document.getElementById("inv-next").disabled = invPage >= totalPages;
+  }
+
+  function openFirstMatchedDrawer() {
+    const visible = document.querySelector(".inv-row:not(.hidden)");
+    if (visible && visible.dataset.id) {
+      openItemDrawerById(parseInt(visible.dataset.id, 10));
+    }
+  }
+
+  function openItemDrawerById(id) {
+    const p = PRODUCTS_MAP[id];
+    if (p) openItemDrawer(p);
+  }
+
+  function openEditProductById(id) {
+    const p = PRODUCTS_MAP[id];
+    if (p) openEditProductModal(p);
+  }
+
+  function deleteProductById(id) {
+    const p = PRODUCTS_MAP[id];
+    if (p) deleteProduct(p.id, p.sku);
+  }
+
+  function changeInvPage(delta) {
+    invPage += delta;
+    applyClientFilters();
+  }
+
+  function invPageSizeChanged() {
+    invPageSize = parseInt(document.getElementById("inv-page-size").value, 10);
+    invPage = 1;
+    applyClientFilters();
+  }
+
+  function toggleSelectAllProducts(master) {
+    document.querySelectorAll(".inv-row:not(.hidden) .prod-checkbox").forEach((cb) => {
+      cb.checked = master.checked;
+    });
+    updateBulkSelection();
+  }
+
+  function getSelectedProductRows() {
+    return Array.from(document.querySelectorAll(".prod-checkbox:checked")).map((cb) => cb.closest(".inv-row"));
+  }
+
+  function updateBulkSelection() {
+    const selected = getSelectedProductRows();
+    const bar = document.getElementById("bulk-bar");
+    document.getElementById("bulk-count").textContent = selected.length;
+    bar.classList.toggle("hidden", selected.length === 0);
+  }
+
+  function exportSelectedProductsCsv() {
+    const rows = getSelectedProductRows();
+    if (!rows.length) return;
+    downloadCsvFile(
+      "inventory-selection.csv",
+      ["SKU", "Name", "Category", "Item Type", "Warehouse", "Stock", "Cost Price"],
+      rows.map((r) => [
+        r.dataset.sku, r.dataset.name, r.dataset.category, r.dataset.type,
+        r.dataset.warehouse, r.dataset.stock, r.dataset.costPrice
+      ])
+    );
+    showToast(`Exported ${rows.length} product(s) to CSV`);
+  }
+
+  function bulkCreatePO() {
+    const ids = getSelectedProductRows().map((r) => r.dataset.id);
+    if (!ids.length) return;
+    window.location.href = `/orders?tab=purchase&reorder_products=${encodeURIComponent(ids.join(","))}`;
+  }
+
+  function openProductModal() {
+    document.getElementById("product-modal-title").textContent = "Add Product";
+    document.getElementById("prod-id").value = "";
+    document.getElementById("product-form").reset();
+    document.getElementById("prod-stock-wrapper").classList.remove("hidden");
+    openModal("product-modal");
+  }
+
+  function openEditProductModal(p) {
+    closeItemDrawer();
+    document.getElementById("product-modal-title").textContent = "Edit Product: " + p.sku;
+    document.getElementById("prod-id").value = p.id;
+    document.getElementById("prod-sku").value = p.sku;
+    document.getElementById("prod-name").value = p.name;
+    document.getElementById("prod-desc").value = p.description || "";
+    document.getElementById("prod-category").value = p.category;
+    document.getElementById("prod-subcat").value = p.sub_category || "Finished Goods";
+    document.getElementById("prod-hsn").value = p.hsn_code || "84710000";
+    document.getElementById("prod-gst").value = p.gst_rate != null ? p.gst_rate : 18;
+    document.getElementById("prod-batch").value = p.batch_number || "BATCH-2026-01";
+    document.getElementById("prod-bin").value = p.warehouse_bin || "WH-AMD-A1";
+    document.getElementById("prod-unit-price").value = p.unit_price;
+    document.getElementById("prod-cost-price").value = p.cost_price;
+    document.getElementById("prod-reorder").value = p.reorder_point;
+    document.getElementById("prod-primary-sup").value = p.primary_supplier_id || "";
+    document.getElementById("prod-secondary-sup").value = p.secondary_supplier_id || "";
+    document.getElementById("prod-stock-wrapper").classList.add("hidden");
+    openModal("product-modal");
+  }
+
+  document.getElementById("product-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("prod-id").value;
+    const primary = document.getElementById("prod-primary-sup").value;
+    const secondary = document.getElementById("prod-secondary-sup").value;
+    const payload = {
+      sku: document.getElementById("prod-sku").value.trim() || null,
+      name: document.getElementById("prod-name").value.trim(),
+      description: document.getElementById("prod-desc").value.trim(),
+      category: document.getElementById("prod-category").value.trim(),
+      sub_category: document.getElementById("prod-subcat").value.trim() || "Finished Goods",
+      hsn_code: document.getElementById("prod-hsn").value.trim() || "84710000",
+      gst_rate: parseFloat(document.getElementById("prod-gst").value || "18"),
+      batch_number: document.getElementById("prod-batch").value.trim() || "BATCH-2026-01",
+      warehouse_bin: document.getElementById("prod-bin").value.trim() || "WH-AMD-A1",
+      unit_price: parseFloat(document.getElementById("prod-unit-price").value),
+      cost_price: parseFloat(document.getElementById("prod-cost-price").value),
+      reorder_point: parseInt(document.getElementById("prod-reorder").value, 10),
+      primary_supplier_id: primary ? parseInt(primary, 10) : null,
+      secondary_supplier_id: secondary ? parseInt(secondary, 10) : null,
+    };
+    if (!id) payload.current_stock = parseInt(document.getElementById("prod-stock").value, 10);
+
+    try {
+      if (id) {
+        await apiRequest(`/api/v1/products/${id}`, { method: "PATCH", body: payload });
+        showToast("Product updated");
+      } else {
+        await apiRequest("/api/v1/products", { method: "POST", body: payload });
+        showToast("Product created");
+      }
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  async function deleteProduct(id, sku) {
+    const ok = await imsConfirm({
+      title: `Delete Product ${sku}`,
+      message: `Are you sure you want to delete product ${sku}?`,
+      confirmText: "Delete Product",
+      confirmTone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/v1/products/${id}`, { method: "DELETE" });
+      showToast(`Deleted ${sku}`);
+      setTimeout(() => window.location.reload(), 400);
+    } catch (err) {
+      if (err.message && err.message.toLowerCase().includes("deactivate")) {
+        const deact = await imsConfirm({
+          title: `Cannot Delete Linked Product`,
+          message: `${err.message} Would you like to mark ${sku} as Inactive instead?`,
+          confirmText: "Deactivate",
+          confirmTone: "primary",
+        });
+        if (deact) {
+          try {
+            await apiRequest(`/api/v1/products/${id}`, { method: "PATCH", body: { is_active: false } });
+            showToast(`Marked ${sku} as inactive`);
+            setTimeout(() => window.location.reload(), 450);
+          } catch (patchErr) {
+            showToast(patchErr.message, "error");
+          }
+        }
+        return;
+      }
+      showToast(err.message, "error");
+    }
+  }
+
+  function openItemDrawer(item) {
+    document.querySelectorAll("[data-dropdown-menu]").forEach((m) => m.classList.add("hidden"));
+    currentDrawerPayload = item;
+    document.getElementById("drw-product-id").value = item.id;
+    document.getElementById("drw-sku").textContent = item.sku;
+    document.getElementById("drw-name").textContent = item.name;
+    document.getElementById("drw-cat").textContent = `${item.category} • ${item.sub_category}`;
+    document.getElementById("drw-smart-onhand").textContent = item.current_stock;
+    document.getElementById("drw-smart-forecast").textContent = item.available;
+    document.getElementById("drw-smart-moves").textContent = item.moves_count;
+    document.getElementById("drw-desc").textContent = item.description || "No product description recorded.";
+    document.getElementById("drw-price").textContent = `${CURRENCY_SYM}${item.cost_price.toFixed(2)} / ${CURRENCY_SYM}${item.unit_price.toFixed(2)}`;
+    document.getElementById("drw-hsn").textContent = `${item.hsn_code} (${item.gst_rate}% GST)`;
+    document.getElementById("drw-bin").textContent = `${item.batch_number} @ ${item.warehouse_bin}`;
+    document.getElementById("drw-sup1").textContent = item.primary_supplier;
+    document.getElementById("drw-hist-link").href = `/movements?product_id=${item.id}`;
+    document.getElementById("drw-po-link").href = `/orders?tab=purchase&reorder_product=${item.id}`;
+
+    const editBtn = document.getElementById("drw-edit-btn");
+    if (editBtn) editBtn.onclick = () => openEditProductModal(currentDrawerPayload);
+
+    const el = document.getElementById("item-drawer");
+    el.classList.remove("hidden");
+    el.classList.add("flex");
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function closeItemDrawer() {
+    const el = document.getElementById("item-drawer");
+    el.classList.add("hidden");
+    el.classList.remove("flex");
+  }
+
+  document.getElementById("drawer-adjust-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pid = document.getElementById("drw-product-id").value;
+    try {
+      await apiRequest(`/api/v1/products/${pid}/movements`, {
+        method: "POST",
+        body: {
+          movement_type: document.getElementById("drw-adj-type").value,
+          quantity: parseInt(document.getElementById("drw-adj-qty").value, 10),
+          reason: document.getElementById("drw-adj-reason").value.trim(),
+        },
+      });
+      showToast("Stock movement recorded");
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  applyClientFilters();
+  if ({{ open_modal | default('') | tojson }} === "new") {
+    openProductModal();
+  }
+</script>
+{% endblock %}

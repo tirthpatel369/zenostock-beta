@@ -1,0 +1,447 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Administration — {{ app_name }}{% endblock %}
+{% block page_title %}System Administration{% endblock %}
+{% block page_subtitle %}User RBAC management, typed system settings, backups, and audit logs{% endblock %}
+
+{% block header_actions %}
+<a href="/api/v1/admin/backup" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+  <span>Download JSON Backup</span>
+</a>
+<button type="button" onclick="openUserModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+  <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+  <span>Create User</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Users Section -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
+  <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+    <div>
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">User Accounts &amp; Roles</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Manage role-based access control and active accounts</p>
+    </div>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+      <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <tr>
+          <th class="px-5 py-3 text-left font-semibold">User</th>
+          <th class="px-5 py-3 text-left font-semibold">Email</th>
+          <th class="px-5 py-3 text-left font-semibold">Role</th>
+          <th class="px-5 py-3 text-left font-semibold">Status</th>
+          <th class="px-5 py-3 text-left font-semibold">Last Login</th>
+          <th class="px-5 py-3 text-right font-semibold">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for u in users %}
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+          <td class="px-5 py-3">
+            <div class="font-medium text-slate-900 dark:text-white">{{ u.full_name }}</div>
+            <div class="text-xs font-mono text-slate-500">@{{ u.username }}</div>
+          </td>
+          <td class="px-5 py-3 text-xs text-slate-600 dark:text-slate-400">{{ u.email }}</td>
+          <td class="px-5 py-3">
+            {% if u.role.value == 'Admin' %}{{ badge(u.role.value, 'danger') }}
+            {% elif u.role.value == 'Manager' %}{{ badge(u.role.value, 'warning') }}
+            {% else %}{{ badge(u.role.value, 'info') }}{% endif %}
+          </td>
+          <td class="px-5 py-3">
+            {% if u.is_active %}{{ badge("Active", "success") }}{% else %}{{ badge("Inactive", "neutral") }}{% endif %}
+          </td>
+          <td class="px-5 py-3 font-mono text-xs text-slate-500">
+            {{ u.last_login_at.strftime("%Y-%m-%d %H:%M") if u.last_login_at else "Never" }}
+          </td>
+          <td class="px-5 py-3 text-right whitespace-nowrap space-x-1.5">
+            <button type="button" onclick="editUserById({{ u.id }})"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 text-xs font-semibold">
+              Edit
+            </button>
+            {% if u.id != user.id %}
+            <button type="button" onclick="deleteUserById({{ u.id }})"
+              class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-semibold">
+              Delete
+            </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Smart System Configuration -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 mb-6">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div>
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">System Configuration</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Structured controls for core settings plus custom key-value overrides</p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+    <!-- Default Currency Dropdown -->
+    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
+      <label for="ctrl-currency" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Default Currency</label>
+      <p class="text-[11px] text-slate-500 mb-2.5">Display symbol across valuation &amp; orders</p>
+      <div class="flex gap-2">
+        <select id="ctrl-currency" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+          {% set cur = settings_map.get('default_currency', 'USD') %}
+          <option value="USD" {% if cur == 'USD' %}selected{% endif %}>USD ($)</option>
+          <option value="INR" {% if cur == 'INR' %}selected{% endif %}>INR (₹)</option>
+          <option value="EUR" {% if cur == 'EUR' %}selected{% endif %}>EUR (€)</option>
+          <option value="GBP" {% if cur == 'GBP' %}selected{% endif %}>GBP (£)</option>
+        </select>
+        <button type="button" onclick="saveKnownSetting('default_currency', document.getElementById('ctrl-currency').value, 'Display currency across valuation and orders')"
+          class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Apply</button>
+      </div>
+    </div>
+
+    <!-- Low Stock Notifications Toggle -->
+    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex flex-col justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Low Stock Notifications</div>
+        <p class="text-[11px] text-slate-500">Show unread alert badge in top navigation bar</p>
+      </div>
+      {% set notif_on = settings_map.get('low_stock_notifications', 'enabled') != 'disabled' %}
+      <div class="mt-3 flex items-center justify-between">
+        <span id="notif-toggle-label" class="text-xs font-mono font-semibold {{ 'text-emerald-600 dark:text-emerald-400' if notif_on else 'text-slate-400' }}">
+          {{ 'Enabled' if notif_on else 'Disabled' }}
+        </span>
+        <button type="button" role="switch" aria-checked="{{ 'true' if notif_on else 'false' }}" id="ctrl-notif-toggle"
+          onclick="toggleLowStockNotifications()"
+          class="relative inline-flex h-6 w-11 items-center rounded-full transition {{ 'bg-indigo-600' if notif_on else 'bg-slate-300 dark:bg-slate-700' }}">
+          <span class="inline-block h-4 w-4 transform rounded-full bg-white transition {{ 'translate-x-6' if notif_on else 'translate-x-1' }}"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Company Display Name & GSTIN -->
+    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 space-y-2">
+      <div>
+        <label for="ctrl-company" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Organization Name</label>
+        <div class="flex gap-2">
+          <input id="ctrl-company" type="text" value="{{ settings_map.get('company_name', 'ZenoStock Logistics Pvt. Ltd.') }}"
+            class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+          <button type="button" onclick="saveKnownSetting('company_name', document.getElementById('ctrl-company').value.trim(), 'Organization display name')"
+            class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Save</button>
+        </div>
+      </div>
+      <div>
+        <label for="ctrl-gstin" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Company GSTIN</label>
+        <div class="flex gap-2">
+          <input id="ctrl-gstin" type="text" value="{{ settings_map.get('company_gstin', '24AABCU9603R1ZM') }}"
+            class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono" />
+          <button type="button" onclick="saveKnownSetting('company_gstin', document.getElementById('ctrl-gstin').value.trim().toUpperCase(), 'GSTIN printed on bills and exports')"
+            class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Setting Form -->
+  <details class="border-t border-slate-200 dark:border-slate-800 pt-4">
+    <summary class="cursor-pointer text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600">
+      + Add or Override Custom Setting Key
+    </summary>
+    <form id="setting-form" class="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3">
+      <input id="set-key" type="text" required placeholder="Key (e.g. tax_rate)" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+      <input id="set-val" type="text" required placeholder="Value" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      <input id="set-desc" type="text" placeholder="Description" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 text-white text-xs font-semibold">Save Custom Key</button>
+    </form>
+  </details>
+</div>
+
+<!-- Audit Logs with Search, Filter, Severity & Pagination -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Security &amp; Mutation Audit Logs</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Filter by actor, action, or security severity</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <input id="audit-search" type="text" oninput="filterAuditLogs()" placeholder="Search actor or details..."
+        class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs w-48" />
+      <select id="audit-severity" onchange="filterAuditLogs()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs">
+        <option value="all">All Severities</option>
+        <option value="security">Security / Failures</option>
+        <option value="mutation">Data Mutations</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="overflow-x-auto max-h-96">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+      <thead class="bg-slate-50 dark:bg-slate-800/90 uppercase text-slate-500 dark:text-slate-400 sticky top-0">
+        <tr>
+          <th class="px-4 py-2.5 text-left font-semibold">Timestamp (UTC)</th>
+          <th class="px-4 py-2.5 text-left font-semibold">Actor</th>
+          <th class="px-4 py-2.5 text-left font-semibold">Action</th>
+          <th class="px-4 py-2.5 text-left font-semibold">Resource</th>
+          <th class="px-4 py-2.5 text-left font-semibold">Details</th>
+          <th class="px-4 py-2.5 text-left font-semibold">IP</th>
+        </tr>
+      </thead>
+      <tbody id="audit-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for log in audit_logs %}
+        {% set is_sec = 'FAILED' in log.action or 'UNAUTHORIZED' in log.action or 'BLOCKED' in log.action %}
+        <tr class="audit-row {% if is_sec %}bg-rose-50/50 dark:bg-rose-500/10{% endif %}"
+            data-severity="{{ 'security' if is_sec else 'mutation' }}"
+            data-search="{{ (log.username ~ ' ' ~ log.action ~ ' ' ~ log.resource_type ~ ' ' ~ log.details)|lower }}">
+          <td class="px-4 py-2.5 font-mono text-slate-500 whitespace-nowrap">{{ log.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+          <td class="px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">{{ log.username }}</td>
+          <td class="px-4 py-2.5 font-mono font-semibold">
+            {% if is_sec %}{{ badge(log.action, 'danger') }}{% else %}{{ badge(log.action, 'neutral') }}{% endif %}
+          </td>
+          <td class="px-4 py-2.5 text-slate-600 dark:text-slate-400">{{ log.resource_type }}{% if log.resource_id %} #{{ log.resource_id }}{% endif %}</td>
+          <td class="px-4 py-2.5 text-slate-700 dark:text-slate-300">{{ log.details }}</td>
+          <td class="px-4 py-2.5 font-mono text-slate-400">{{ log.ip_address or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900 flex items-center justify-between text-xs text-slate-500">
+    <div id="audit-page-info" class="font-mono">Showing 0 of 0 logs</div>
+    <div class="flex items-center gap-2">
+      <button type="button" id="audit-prev" onclick="changeAuditPage(-1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-40">Prev</button>
+      <button type="button" id="audit-next" onclick="changeAuditPage(1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-40">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- User Modal -->
+<div id="user-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="user-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Create User</h3>
+      <button type="button" onclick="closeModal('user-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="user-form" class="space-y-4">
+      <input type="hidden" id="usr-id" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Username *</label>
+        <input id="usr-username" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name *</label>
+        <input id="usr-fullname" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Email *</label>
+        <input id="usr-email" type="email" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Role *</label>
+          <select id="usr-role" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm bg-white dark:bg-slate-950">
+            {% for r in roles %}
+            <option value="{{ r }}">{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="flex items-end pb-2">
+          <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <input id="usr-active" type="checkbox" checked class="rounded border-slate-300 text-indigo-600" />
+            <span>Active</span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <label id="usr-pass-label" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password *</label>
+        <input id="usr-password" type="password" minlength="8" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeModal('user-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Save User</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function saveKnownSetting(key, value, description) {
+    if (!value) {
+      showToast("Value cannot be empty", "warning");
+      return;
+    }
+    try {
+      await apiRequest("/api/v1/admin/settings", {
+        method: "PUT",
+        body: { key, value, description },
+      });
+      showToast(`Saved ${key} = ${value}`);
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function toggleLowStockNotifications() {
+    const btn = document.getElementById("ctrl-notif-toggle");
+    const currentlyOn = btn.getAttribute("aria-checked") === "true";
+    const nextVal = currentlyOn ? "disabled" : "enabled";
+    await saveKnownSetting("low_stock_notifications", nextVal, "Highlight low stock warnings on dashboard");
+  }
+
+  let auditPage = 1;
+  const auditPageSize = 15;
+
+  function filterAuditLogs() {
+    auditPage = 1;
+    renderAuditLogs();
+  }
+
+  function changeAuditPage(delta) {
+    auditPage += delta;
+    renderAuditLogs();
+  }
+
+  function renderAuditLogs() {
+    const q = (document.getElementById("audit-search").value || "").trim().toLowerCase();
+    const sev = document.getElementById("audit-severity").value;
+    const allRows = Array.from(document.querySelectorAll(".audit-row"));
+
+    const matching = allRows.filter((row) => {
+      const matchSearch = !q || row.dataset.search.includes(q);
+      const matchSev = sev === "all" || row.dataset.severity === sev;
+      return matchSearch && matchSev;
+    });
+
+    const total = matching.length;
+    const totalPages = Math.max(1, Math.ceil(total / auditPageSize));
+    if (auditPage > totalPages) auditPage = totalPages;
+    const start = (auditPage - 1) * auditPageSize;
+    const end = start + auditPageSize;
+
+    allRows.forEach((r) => r.classList.add("hidden"));
+    matching.slice(start, end).forEach((r) => r.classList.remove("hidden"));
+
+    const sIdx = total === 0 ? 0 : start + 1;
+    const eIdx = Math.min(end, total);
+    document.getElementById("audit-page-info").textContent = `Showing ${sIdx}–${eIdx} of ${total} logs`;
+    document.getElementById("audit-prev").disabled = auditPage <= 1;
+    document.getElementById("audit-next").disabled = auditPage >= totalPages;
+  }
+
+  function openUserModal() {
+    document.getElementById("user-modal-title").textContent = "Create User";
+    document.getElementById("usr-id").value = "";
+    document.getElementById("user-form").reset();
+    document.getElementById("usr-username").disabled = false;
+    document.getElementById("usr-active").checked = true;
+    document.getElementById("usr-password").required = true;
+    document.getElementById("usr-pass-label").textContent = "Password (min 8 chars) *";
+    openModal("user-modal");
+  }
+
+  function openEditUser(u) {
+    document.getElementById("user-modal-title").textContent = "Edit User: @" + u.username;
+    document.getElementById("usr-id").value = u.id;
+    document.getElementById("usr-username").value = u.username;
+    document.getElementById("usr-username").disabled = true;
+    document.getElementById("usr-fullname").value = u.full_name;
+    document.getElementById("usr-email").value = u.email;
+    document.getElementById("usr-role").value = u.role;
+    document.getElementById("usr-active").checked = u.is_active;
+    document.getElementById("usr-password").value = "";
+    document.getElementById("usr-password").required = false;
+    document.getElementById("usr-pass-label").textContent = "New Password (leave blank to keep)";
+    openModal("user-modal");
+  }
+
+  document.getElementById("user-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("usr-id").value;
+    const password = document.getElementById("usr-password").value;
+    try {
+      if (id) {
+        const payload = {
+          full_name: document.getElementById("usr-fullname").value.trim(),
+          email: document.getElementById("usr-email").value.trim(),
+          role: document.getElementById("usr-role").value,
+          is_active: document.getElementById("usr-active").checked,
+        };
+        if (password) payload.password = password;
+        await apiRequest(`/api/v1/users/${id}`, { method: "PATCH", body: payload });
+        showToast("User updated");
+      } else {
+        await apiRequest("/api/v1/users", {
+          method: "POST",
+          body: {
+            username: document.getElementById("usr-username").value.trim(),
+            full_name: document.getElementById("usr-fullname").value.trim(),
+            email: document.getElementById("usr-email").value.trim(),
+            role: document.getElementById("usr-role").value,
+            is_active: document.getElementById("usr-active").checked,
+            password,
+          },
+        });
+        showToast("User created");
+      }
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  const USERS_MAP = {
+    {% for u in users %}
+    {{ u.id }}: {{ {
+      "id": u.id,
+      "username": u.username,
+      "email": u.email,
+      "full_name": u.full_name,
+      "role": u.role.value,
+      "is_active": u.is_active
+    } | tojson }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  function editUserById(id) {
+    const u = USERS_MAP[id];
+    if (u) openEditUser(u);
+  }
+
+  function deleteUserById(id) {
+    const u = USERS_MAP[id];
+    if (u) deleteUser(u.id, u.username);
+  }
+
+  async function deleteUser(id, username) {
+    const ok = await imsConfirm({
+      title: `Delete User @${username}`,
+      message: `Are you sure you want to permanently remove @${username}? Existing ledger records will be preserved as unassigned.`,
+      confirmText: "Delete User",
+      confirmTone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/v1/users/${id}`, { method: "DELETE" });
+      showToast(`Deleted @${username}`);
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  document.getElementById("setting-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await saveKnownSetting(
+      document.getElementById("set-key").value.trim(),
+      document.getElementById("set-val").value.trim(),
+      document.getElementById("set-desc").value.trim()
+    );
+  });
+
+  renderAuditLogs();
+</script>
+{% endblock %}

@@ -1,0 +1,632 @@
+{% extends "base.html" %}
+{% from "components.html" import stat_card, badge %}
+{% block title %}Orders — {{ app_name }}{% endblock %}
+{% block page_title %}Purchase &amp; Sales Orders{% endblock %}
+{% block page_subtitle %}Track inbound vendor replenishment and outbound customer dispatches{% endblock %}
+
+{% block header_actions %}
+<button type="button" onclick="openPOModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+  <span>Draft Purchase Order</span>
+</button>
+<button type="button" onclick="openSOModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+  <span>Draft Sales Order</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Summary Strip -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+  {{ stat_card("Total Open POs", open_pos_count, "Draft, Ordered & Partial", "file-text") }}
+  {{ stat_card("Pending PO Value", (pending_po_value | money(currency_symbol)), "Open inbound commitment", "banknote", trend_text=currency_code, trend_tone="info") }}
+  {{ stat_card("Orders to Dispatch", so_to_dispatch_count, "Sales Orders awaiting shipment", "package") }}
+  {{ stat_card("Delivered Revenue", (delivered_revenue | money(currency_symbol)), "Completed outbound orders", "check-circle-2", trend_text="Settled", trend_tone="success") }}
+</div>
+
+<!-- Tabs -->
+<div class="flex gap-2 mb-5 border-b border-slate-200 dark:border-slate-800">
+  <button type="button" id="tab-btn-purchase" onclick="switchOrderTab('purchase')"
+    class="px-4 py-2.5 text-sm font-semibold border-b-2 transition">
+    Purchase Orders (Inbound) <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-mono bg-slate-100 dark:bg-slate-800">{{ purchase_orders|length }}</span>
+  </button>
+  <button type="button" id="tab-btn-sales" onclick="switchOrderTab('sales')"
+    class="px-4 py-2.5 text-sm font-semibold border-b-2 transition">
+    Sales Orders (Outbound) <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-mono bg-slate-100 dark:bg-slate-800">{{ sales_orders|length }}</span>
+  </button>
+</div>
+
+<!-- Purchase Orders Panel -->
+<div id="panel-purchase" class="space-y-4">
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <tr>
+            <th class="px-5 py-3 text-left font-semibold">PO #</th>
+            <th class="px-5 py-3 text-left font-semibold">Supplier</th>
+            <th class="px-5 py-3 text-left font-semibold">Line Items</th>
+            <th class="px-5 py-3 text-right font-semibold">Total</th>
+            <th class="px-5 py-3 text-left font-semibold">Progress &amp; Status</th>
+            <th class="px-5 py-3 text-right font-semibold">Workflow Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for po in purchase_orders %}
+          <tr id="po-{{ po.id }}" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 align-top transition">
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <div class="font-mono text-xs font-bold text-slate-900 dark:text-white">{{ po.po_number }}</div>
+              <div class="text-[11px] font-mono text-slate-400">{{ po.created_at.strftime("%Y-%m-%d %H:%M") }}</div>
+            </td>
+            <td class="px-5 py-3.5 font-medium text-slate-800 dark:text-slate-200">{{ po.supplier.vendor_name if po.supplier else po.supplier_id }}</td>
+            <td class="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+              {% for item in po.items %}
+              <div class="font-mono">
+                <span class="font-semibold text-slate-800 dark:text-slate-200">{{ item.product.sku if item.product else item.product_id }}</span>:
+                {{ item.quantity_received }}/{{ item.quantity_ordered }} recv @ {{ item.unit_cost | money(currency_symbol) }}
+              </div>
+              {% endfor %}
+            </td>
+            <td class="px-5 py-3.5 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+              {{ po.total_amount | money(currency_symbol) }}
+            </td>
+            <td class="px-5 py-3.5">
+              {% set st = po.status.value %}
+              <div class="mb-1.5">
+                {% if st == 'Received' %}{{ badge(st, 'success') }}
+                {% elif st == 'Ordered' %}{{ badge(st, 'info') }}
+                {% elif st == 'Partially Received' %}{{ badge(st, 'warning') }}
+                {% elif st == 'Cancelled' %}{{ badge(st, 'danger') }}
+                {% else %}{{ badge(st, 'neutral') }}{% endif %}
+              </div>
+              {% if st != 'Cancelled' %}
+              {% set po_step = {'Draft': 1, 'Ordered': 2, 'Partially Received': 3, 'Received': 4}.get(st, 1) %}
+              <div class="flex items-center gap-1 w-28" title="Draft → Ordered → Partial → Received">
+                {% for idx in range(1, 5) %}
+                <span class="h-1.5 flex-1 rounded-full {% if idx <= po_step %}{% if po_step == 4 %}bg-emerald-500{% else %}bg-indigo-500{% endif %}{% else %}bg-slate-200 dark:bg-slate-700{% endif %}"></span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
+              {% if is_manager_or_admin %}
+                {% if po.status.value == 'Draft' %}
+                <button type="button" onclick="updatePOStatus({{ po.id }}, 'Ordered')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold">Mark Ordered</button>
+                <button type="button" onclick="updatePOStatus({{ po.id }}, 'Cancelled')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-semibold">Cancel</button>
+                {% elif po.status.value in ['Ordered', 'Partially Received'] %}
+                <button type="button"
+                  onclick="openReceiveModalById({{ po.id }})"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                  <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
+                  <span>Receive Items</span>
+                </button>
+                <button type="button" onclick="updatePOStatus({{ po.id }}, 'Cancelled')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-semibold">Cancel</button>
+                {% else %}
+                <span class="text-xs text-slate-400">Completed</span>
+                {% endif %}
+              {% else %}
+                <span class="text-xs text-slate-400">Manager approval required</span>
+              {% endif %}
+              <a href="/orders/purchase/{{ po.id }}/bill" title="View / Print Vendor PO Bill"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 text-xs font-semibold">
+                <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                <span>Bill</span>
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="px-6 py-10 text-center text-slate-500">No purchase orders created yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Sales Orders Panel -->
+<div id="panel-sales" class="hidden space-y-4">
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <tr>
+            <th class="px-5 py-3 text-left font-semibold">SO #</th>
+            <th class="px-5 py-3 text-left font-semibold">Customer</th>
+            <th class="px-5 py-3 text-left font-semibold">Line Items</th>
+            <th class="px-5 py-3 text-right font-semibold">Total</th>
+            <th class="px-5 py-3 text-left font-semibold">Progress &amp; Status</th>
+            <th class="px-5 py-3 text-right font-semibold">Workflow Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for so in sales_orders %}
+          <tr id="so-{{ so.id }}" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 align-top transition">
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <div class="font-mono text-xs font-bold text-slate-900 dark:text-white">{{ so.so_number }}</div>
+              <div class="text-[11px] font-mono text-slate-400">{{ so.created_at.strftime("%Y-%m-%d %H:%M") }}</div>
+            </td>
+            <td class="px-5 py-3.5">
+              <div class="font-medium text-slate-900 dark:text-slate-100">{{ so.customer_name }}</div>
+              {% if so.customer_email %}<div class="text-xs text-slate-500">{{ so.customer_email }}</div>{% endif %}
+            </td>
+            <td class="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+              {% for item in so.items %}
+              <div class="font-mono">
+                <span class="font-semibold text-slate-800 dark:text-slate-200">{{ item.product.sku if item.product else item.product_id }}</span>:
+                {{ item.quantity }} units @ {{ item.unit_price | money(currency_symbol) }}
+              </div>
+              {% endfor %}
+            </td>
+            <td class="px-5 py-3.5 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+              {{ so.total_amount | money(currency_symbol) }}
+            </td>
+            <td class="px-5 py-3.5">
+              {% set st = so.status.value %}
+              <div class="mb-1.5">
+                {% if st == 'Delivered' %}{{ badge(st, 'success') }}
+                {% elif st == 'Shipped' %}{{ badge(st, 'indigo') }}
+                {% elif st == 'Processing' %}{{ badge(st, 'warning') }}
+                {% else %}{{ badge(st, 'neutral') }}{% endif %}
+              </div>
+              {% set so_step = {'Draft': 1, 'Processing': 2, 'Shipped': 3, 'Delivered': 4}.get(st, 1) %}
+              <div class="flex items-center gap-1 w-28" title="Draft → Processing → Shipped → Delivered">
+                {% for idx in range(1, 5) %}
+                <span class="h-1.5 flex-1 rounded-full {% if idx <= so_step %}{% if so_step == 4 %}bg-emerald-500{% else %}bg-indigo-500{% endif %}{% else %}bg-slate-200 dark:bg-slate-700{% endif %}"></span>
+                {% endfor %}
+              </div>
+            </td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
+              {% if is_manager_or_admin %}
+                {% if so.status.value == 'Draft' %}
+                <button type="button" onclick="updateSOStatus({{ so.id }}, 'Processing')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Approve &amp; Process</button>
+                {% elif so.status.value == 'Processing' %}
+                <button type="button" onclick="updateSOStatus({{ so.id }}, 'Shipped')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Mark Shipped</button>
+                {% elif so.status.value == 'Shipped' %}
+                <button type="button" onclick="updateSOStatus({{ so.id }}, 'Delivered')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Mark Delivered</button>
+                {% else %}
+                <span class="text-xs text-slate-400">Delivered</span>
+                {% endif %}
+              {% else %}
+                <span class="text-xs text-slate-400">Manager approval required</span>
+              {% endif %}
+              <a href="/orders/sales/{{ so.id }}/bill" title="View / Print GST Tax Invoice"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 text-xs font-semibold">
+                <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                <span>GST Bill</span>
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="px-6 py-10 text-center text-slate-500">No sales orders created yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Draft Purchase Order Modal -->
+<div id="po-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white">Create Draft Purchase Order</h3>
+      <button type="button" onclick="closeModal('po-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="po-form" class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Supplier *</label>
+        <select id="po-supplier" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm bg-white dark:bg-slate-950">
+          <option value="">Select Supplier...</option>
+          {% for s in suppliers %}
+          <option value="{{ s.id }}">{{ s.vendor_name }} ({{ s.payment_terms }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">Order Items *</label>
+          <button type="button" onclick="addPOLineItem()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ Add Line Item</button>
+        </div>
+        <div id="po-items-container" class="space-y-2"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Notes</label>
+        <textarea id="po-notes" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeModal('po-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Create Draft PO</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Receive Items (Partial or Full) Modal -->
+<div id="receive-po-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-lg w-full p-6">
+    <div class="flex items-center justify-between mb-2">
+      <h3 id="receive-po-title" class="text-base font-bold text-slate-900 dark:text-white">Receive Purchase Order</h3>
+      <button type="button" onclick="closeModal('receive-po-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Enter quantities received now. Partial quantities keep the PO open; receiving all remaining items marks it Received.</p>
+    <form id="receive-po-form" class="space-y-4">
+      <input type="hidden" id="receive-po-id" />
+      <div id="receive-po-items" class="space-y-2.5 max-h-72 overflow-y-auto"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="receiveAllRemaining()" class="px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-semibold">
+          Receive All Remaining
+        </button>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('receive-po-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Confirm Receipt</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Draft Sales Order Modal -->
+<div id="so-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white">Create Draft Sales Order</h3>
+      <button type="button" onclick="closeModal('so-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="so-form" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Customer Name *</label>
+          <input id="so-customer" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Customer Email</label>
+          <input id="so-email" type="email" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Shipping Address</label>
+        <input id="so-address" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">Order Items *</label>
+          <button type="button" onclick="addSOLineItem()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ Add Line Item</button>
+        </div>
+        <div id="so-items-container" class="space-y-2"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Notes</label>
+        <textarea id="so-notes" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeModal('so-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Create Draft SO</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CURRENCY_SYM = {{ currency_symbol | tojson }};
+  const PRODUCTS_DATA = [
+    {% for p in products %}
+    {
+      id: {{ p.id }},
+      sku: {{ p.sku | tojson }},
+      name: {{ p.name | tojson }},
+      cost_price: {{ p.cost_price | float }},
+      unit_price: {{ p.unit_price | float }},
+      current_stock: {{ p.current_stock }},
+      primary_supplier_id: {{ p.primary_supplier_id | tojson }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  function switchOrderTab(tab) {
+    const poBtn = document.getElementById("tab-btn-purchase");
+    const soBtn = document.getElementById("tab-btn-sales");
+    const poPanel = document.getElementById("panel-purchase");
+    const soPanel = document.getElementById("panel-sales");
+
+    if (tab === "sales") {
+      soPanel.classList.remove("hidden");
+      poPanel.classList.add("hidden");
+      soBtn.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400";
+      poBtn.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200";
+    } else {
+      poPanel.classList.remove("hidden");
+      soPanel.classList.add("hidden");
+      poBtn.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400";
+      soBtn.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200";
+    }
+  }
+
+  function buildProductSelect(selectedId = null, mode = "po") {
+    const sel = document.createElement("select");
+    sel.required = true;
+    sel.className = "flex-1 px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 prod-select";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select Product...";
+    sel.appendChild(placeholder);
+
+    PRODUCTS_DATA.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = mode === "so"
+        ? `${p.sku} — ${p.name} (Avail: ${p.current_stock})`
+        : `${p.sku} — ${p.name} (${CURRENCY_SYM}${p.cost_price.toFixed(2)})`;
+      if (selectedId && Number(selectedId) === p.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    return sel;
+  }
+
+  function addPOLineItem(preselectProductId = null) {
+    const container = document.getElementById("po-items-container");
+    const row = document.createElement("div");
+    row.className = "flex items-center gap-2 po-item-row";
+
+    const sel = buildProductSelect(preselectProductId, "po");
+    const qty = document.createElement("input");
+    qty.type = "number";
+    qty.min = "1";
+    qty.value = "10";
+    qty.required = true;
+    qty.className = "w-24 px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono po-qty";
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "×";
+    del.className = "px-2 py-1 text-rose-600 font-bold hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded";
+    del.onclick = () => row.remove();
+
+    row.appendChild(sel);
+    row.appendChild(qty);
+    row.appendChild(del);
+    container.appendChild(row);
+  }
+
+  function openPOModal(preselectIds = []) {
+    document.getElementById("po-form").reset();
+    document.getElementById("po-items-container").innerHTML = "";
+    const ids = Array.isArray(preselectIds) ? preselectIds : (preselectIds ? [preselectIds] : []);
+    if (ids.length > 0) {
+      const firstProd = PRODUCTS_DATA.find(p => p.id === Number(ids[0]));
+      if (firstProd && firstProd.primary_supplier_id) {
+        document.getElementById("po-supplier").value = firstProd.primary_supplier_id;
+      }
+      ids.forEach(pid => addPOLineItem(pid));
+    } else {
+      addPOLineItem(null);
+    }
+    openModal("po-modal");
+  }
+
+  document.getElementById("po-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const items = [];
+    document.querySelectorAll(".po-item-row").forEach(row => {
+      const pid = row.querySelector(".prod-select").value;
+      const qty = row.querySelector(".po-qty").value;
+      if (pid && qty) {
+        items.push({ product_id: parseInt(pid, 10), quantity_ordered: parseInt(qty, 10) });
+      }
+    });
+    try {
+      await apiRequest("/api/v1/purchase-orders", {
+        method: "POST",
+        body: {
+          supplier_id: parseInt(document.getElementById("po-supplier").value, 10),
+          notes: document.getElementById("po-notes").value.trim(),
+          items,
+        },
+      });
+      showToast("Draft Purchase Order created");
+      setTimeout(() => window.location.href = "/orders?tab=purchase", 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  async function updatePOStatus(poId, status) {
+    try {
+      await apiRequest(`/api/v1/purchase-orders/${poId}/status`, {
+        method: "PATCH",
+        body: { status },
+      });
+      showToast(`Purchase Order marked ${status}`);
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  const PO_RECEIVE_MAP = {
+    {% for po in purchase_orders %}
+    {{ po.id }}: {{ {
+      "id": po.id,
+      "po_number": po.po_number,
+      "product_ids": po.items | map(attribute="product_id") | list,
+      "ordered_qtys": po.items | map(attribute="quantity_ordered") | list,
+      "received_qtys": po.items | map(attribute="quantity_received") | list
+    } | tojson }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  function openReceiveModalById(poId) {
+    const d = PO_RECEIVE_MAP[poId];
+    if (d) openReceiveModal(d.id, d.po_number, d.product_ids, d.ordered_qtys, d.received_qtys);
+  }
+
+  function openReceiveModal(poId, poNumber, productIds, orderedQtys, receivedQtys) {
+    document.getElementById("receive-po-id").value = poId;
+    document.getElementById("receive-po-title").textContent = `Receive Items — ${poNumber}`;
+    const container = document.getElementById("receive-po-items");
+    container.innerHTML = "";
+
+    productIds.forEach((pid, idx) => {
+      const remaining = orderedQtys[idx] - receivedQtys[idx];
+      if (remaining <= 0) return;
+      const prod = PRODUCTS_DATA.find(p => p.id === pid);
+      const label = prod ? `${prod.sku} — ${prod.name}` : `Product #${pid}`;
+
+      const row = document.createElement("div");
+      row.className = "flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 receive-item-row";
+      row.dataset.productId = pid;
+      row.dataset.remaining = remaining;
+
+      const info = document.createElement("div");
+      info.className = "text-xs";
+      info.innerHTML = `<div class="font-semibold text-slate-900 dark:text-white">${imsEscape(label)}</div><div class="text-slate-500 font-mono">Ordered: ${orderedQtys[idx]} &middot; Received: ${receivedQtys[idx]} &middot; Remaining: ${remaining}</div>`;
+
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.min = "0";
+      inp.max = String(remaining);
+      inp.value = String(remaining);
+      inp.className = "w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono receive-qty";
+
+      row.appendChild(info);
+      row.appendChild(inp);
+      container.appendChild(row);
+    });
+    openModal("receive-po-modal");
+  }
+
+  async function receiveAllRemaining() {
+    const poId = document.getElementById("receive-po-id").value;
+    await updatePOStatus(poId, "Received");
+  }
+
+  document.getElementById("receive-po-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const poId = document.getElementById("receive-po-id").value;
+    const received_items = [];
+    let allRemainingSelected = true;
+
+    document.querySelectorAll(".receive-item-row").forEach(row => {
+      const qty = parseInt(row.querySelector(".receive-qty").value || "0", 10);
+      const remaining = parseInt(row.dataset.remaining, 10);
+      if (qty !== remaining) allRemainingSelected = false;
+      if (qty > 0) {
+        received_items.push({
+          product_id: parseInt(row.dataset.productId, 10),
+          quantity_received_now: qty,
+        });
+      }
+    });
+
+    if (received_items.length === 0) {
+      showToast("Enter at least 1 unit to receive.", "warning");
+      return;
+    }
+
+    try {
+      if (allRemainingSelected) {
+        await apiRequest(`/api/v1/purchase-orders/${poId}/status`, {
+          method: "PATCH",
+          body: { status: "Received" },
+        });
+        showToast("Purchase Order fully received and stock updated");
+      } else {
+        await apiRequest(`/api/v1/purchase-orders/${poId}/status`, {
+          method: "PATCH",
+          body: { status: "Partially Received", received_items },
+        });
+        showToast("Partial receipt recorded and stock incremented");
+      }
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  function addSOLineItem() {
+    const container = document.getElementById("so-items-container");
+    const row = document.createElement("div");
+    row.className = "flex items-center gap-2 so-item-row";
+
+    const sel = buildProductSelect(null, "so");
+    const qty = document.createElement("input");
+    qty.type = "number";
+    qty.min = "1";
+    qty.value = "1";
+    qty.required = true;
+    qty.className = "w-24 px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono so-qty";
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "×";
+    del.className = "px-2 py-1 text-rose-600 font-bold hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded";
+    del.onclick = () => row.remove();
+
+    row.appendChild(sel);
+    row.appendChild(qty);
+    row.appendChild(del);
+    container.appendChild(row);
+  }
+
+  function openSOModal() {
+    document.getElementById("so-form").reset();
+    document.getElementById("so-items-container").innerHTML = "";
+    addSOLineItem();
+    openModal("so-modal");
+  }
+
+  document.getElementById("so-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const items = [];
+    document.querySelectorAll(".so-item-row").forEach(row => {
+      const pid = row.querySelector(".prod-select").value;
+      const qty = row.querySelector(".so-qty").value;
+      if (pid && qty) {
+        items.push({ product_id: parseInt(pid, 10), quantity: parseInt(qty, 10) });
+      }
+    });
+    const emailVal = document.getElementById("so-email").value.trim();
+    try {
+      await apiRequest("/api/v1/sales-orders", {
+        method: "POST",
+        body: {
+          customer_name: document.getElementById("so-customer").value.trim(),
+          customer_email: emailVal || null,
+          shipping_address: document.getElementById("so-address").value.trim(),
+          notes: document.getElementById("so-notes").value.trim(),
+          items,
+        },
+      });
+      showToast("Draft Sales Order created");
+      setTimeout(() => window.location.href = "/orders?tab=sales", 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  async function updateSOStatus(soId, status) {
+    try {
+      await apiRequest(`/api/v1/sales-orders/${soId}/status`, {
+        method: "PATCH",
+        body: { status },
+      });
+      showToast(`Sales Order updated to ${status}`);
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  switchOrderTab({{ tab | tojson }});
+  const reorderIds = {{ reorder_product_ids | tojson }};
+  const openModalMode = {{ open_modal | default('') | tojson }};
+  if (reorderIds && reorderIds.length > 0) {
+    openPOModal(reorderIds);
+  } else if (openModalMode === "po") {
+    openPOModal();
+  } else if (openModalMode === "so") {
+    openSOModal();
+  }
+</script>
+{% endblock %}

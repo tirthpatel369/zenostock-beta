@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "components.html" import sku_pill, badge %}
+{% block title %}Stock Movements — {{ app_name }}{% endblock %}
+{% block page_title %}Stock Movement Ledger{% endblock %}
+{% block page_subtitle %}Immutable audit trail of Inbound, Outbound, Adjustment, Damage, and Return events{% endblock %}
+
+{% block header_actions %}
+<a href="/api/v1/stock-movements/export?{% if selected_product_id %}product_id={{ selected_product_id }}&{% endif %}{% if selected_movement_type %}movement_type={{ selected_movement_type }}{% endif %}"
+  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition">
+  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+  <span>Export CSV</span>
+</a>
+{% endblock %}
+
+{% block content %}
+<form method="get" action="/movements" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-5 shadow-sm flex flex-wrap items-center gap-3">
+  <select name="product_id" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm bg-white dark:bg-slate-950">
+    <option value="">All Products</option>
+    {% for p in products %}
+    <option value="{{ p.id }}" {% if selected_product_id == p.id %}selected{% endif %}>{{ p.sku }} — {{ p.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="movement_type" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm bg-white dark:bg-slate-950">
+    <option value="">All Movement Types</option>
+    {% for mt in movement_types %}
+    <option value="{{ mt }}" {% if selected_movement_type == mt %}selected{% endif %}>{{ mt }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 text-white text-xs font-semibold">Filter</button>
+  <a href="/movements" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold">Reset</a>
+</form>
+
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+  <div class="overflow-x-auto max-h-[65vh]">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+      <thead class="bg-slate-50 dark:bg-slate-800/90 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <tr>
+          <th class="px-4 py-3 text-left font-semibold">Timestamp (UTC)</th>
+          <th class="px-4 py-3 text-left font-semibold">SKU &amp; Product</th>
+          <th class="px-4 py-3 text-left font-semibold">Type</th>
+          <th class="px-4 py-3 text-right font-semibold">Delta</th>
+          <th class="px-4 py-3 text-right font-semibold">Balance</th>
+          <th class="px-4 py-3 text-left font-semibold">Reference</th>
+          <th class="px-4 py-3 text-left font-semibold">User</th>
+          <th class="px-4 py-3 text-left font-semibold">Reason</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for m in movements %}
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+          <td class="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
+            {{ m.created_at.strftime("%Y-%m-%d %H:%M:%S") }}
+          </td>
+          <td class="px-4 py-3">
+            <div class="mb-0.5">{{ sku_pill(m.product.sku if m.product else m.product_id) }}</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">{{ m.product.name if m.product else "" }}</div>
+          </td>
+          <td class="px-4 py-3">
+            {% set mt = m.movement_type.value %}
+            {% if mt in ['Inbound', 'Return'] %}
+              {{ badge(mt, 'success') }}
+            {% elif mt in ['Outbound', 'Damage'] %}
+              {{ badge(mt, 'danger') }}
+            {% else %}
+              {{ badge(mt, 'warning') }}
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-right font-mono tabular-nums font-bold {% if m.quantity_delta >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %}">
+            {{ "%+d"|format(m.quantity_delta) }}
+          </td>
+          <td class="px-4 py-3 text-right font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            {{ m.stock_before }} &rarr; <span class="font-semibold text-slate-900 dark:text-white">{{ m.stock_after }}</span>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            {% if m.reference_type == 'PurchaseOrder' and m.reference_id %}
+              <a href="/orders?tab=purchase#po-{{ m.reference_id }}"
+                class="inline-flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:underline">
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+                <span>{{ po_map.get(m.reference_id, "PO #" ~ m.reference_id) }}</span>
+              </a>
+            {% elif m.reference_type == 'SalesOrder' and m.reference_id %}
+              <a href="/orders?tab=sales#so-{{ m.reference_id }}"
+                class="inline-flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:underline">
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+                <span>{{ so_map.get(m.reference_id, "SO #" ~ m.reference_id) }}</span>
+              </a>
+            {% else %}
+              <span class="text-xs text-slate-400">{{ m.reference_type or "Manual" }}</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">@{{ m.user.username if m.user else "system" }}</td>
+          <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
+            {% if m.reference_type == 'PurchaseOrder' and m.reference_id %}
+              <a href="/orders?tab=purchase#po-{{ m.reference_id }}" class="hover:text-indigo-600 hover:underline">{{ m.reason }}</a>
+            {% elif m.reference_type == 'SalesOrder' and m.reference_id %}
+              <a href="/orders?tab=sales#so-{{ m.reference_id }}" class="hover:text-indigo-600 hover:underline">{{ m.reason }}</a>
+            {% else %}
+              {{ m.reason }}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="px-6 py-10 text-center text-slate-500">No stock movements recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
