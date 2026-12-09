@@ -41,5 +41,5 @@ Open **http://localhost:8000** and sign in with:
 > **Important:** The `.html` files inside `app/templates/` are Jinja2 server templates, not standalone static pages. Do **not** rename or move `app/templates/landing.html` out of `app/templates/`, or FastAPI will stop working.
 
 1. **Supabase (Database):** Copy your Postgres **Session Pooler** URI into `DATABASE_URL`.
-2. **Render (Python Backend):** Connect `tirthpatel369/zenostock-ims` on Render using `render.yaml` / `Dockerfile` and set `DATABASE_URL`.
+2. **Render (Python Backend):** Connect `tirthpatel369/zenostock-beta` on Render using `render.yaml` / `Dockerfile` and set `DATABASE_URL`.
 3. **Netlify (`zeno-ims.netlify.app`):** Netlify builds from `netlify_public/index.html` cleanly with no 404 error. Once Render is live, uncomment `[[redirects]]` in `netlify.toml` with your Render URL so Netlify proxies all routes (`/` through `/api/v1/*`) seamlessly.
