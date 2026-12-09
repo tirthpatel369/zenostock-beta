@@ -1,12 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ app_name }} — Unified Inventory, GST Billing &amp; Warehouse Cloud</title>
+  <title>{{ app_name }} — Smart Inventory. Complete Control.</title>
+  <meta name="description" content="ZenoStock IMS: Enterprise multi-warehouse inventory control, QR tracking, GST tax invoicing, and automated Excel/PDF audit reporting." />
+  <meta property="og:title" content="{{ app_name }} — Smart Inventory. Complete Control." />
+  <meta property="og:description" content="Enterprise inventory control, multi-warehouse stock transfers, QR tracking, GST billing, and customer order portal." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -22,275 +27,367 @@
     };
   </script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    *:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+    .reveal.in-view { opacity: 1; transform: translateY(0); }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .float-subtle { animation: floatSlow 6s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+      .float-subtle { animation: none !important; }
+    }
+  </style>
 </head>
-<body class="bg-white text-slate-900 font-sans antialiased">
-  <!-- Sticky Navbar -->
-  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+<body class="bg-[#FBFBFD] text-slate-900 font-sans antialiased">
+  <!-- Sticky Apple-style Frosted Glass Navbar -->
+  <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200/70">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-2.5">
-        <svg class="w-9 h-9" viewBox="0 0 36 36" fill="none">
-          <rect width="36" height="36" rx="10" fill="#0F172A"/>
-          <path d="M10 12L18 7.5L26 12V24L18 28.5L10 24V12Z" stroke="#E11D48" stroke-width="2.2" stroke-linejoin="round"/>
-          <path d="M10 12L18 16.5L26 12M18 16.5V28.5" stroke="#14B8A6" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+      <a href="/" class="flex items-center gap-2.5" aria-label="ZenoStock Home">
+        <img src="/static/images/favicon.svg" alt="ZenoStock Mark" class="w-8 h-8" />
         <span class="font-display font-extrabold text-lg tracking-tight text-slate-900">Zeno<span class="text-[#E11D48]">Stock</span></span>
       </a>
 
-      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700">
-        <a href="#platform" class="hover:text-[#0F766E] transition">Platform</a>
-        <a href="#warehouses" class="hover:text-[#0F766E] transition">Warehouses</a>
-        <a href="#integrations" class="hover:text-[#0F766E] transition">Integrations</a>
-        <a href="/brochure" class="hover:text-[#0F766E] transition">Product Brochure</a>
+      <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-7 text-xs font-semibold text-slate-600">
+        <a href="#platform" class="hover:text-slate-900 transition">Platform</a>
+        <a href="#qr-demo" class="hover:text-slate-900 transition">QR Tracking</a>
+        <a href="#warehouses" class="hover:text-slate-900 transition">Multi-Warehouse</a>
+        <a href="/security" class="hover:text-slate-900 transition">Security</a>
+        <a href="/brochure" class="hover:text-slate-900 transition">Brochure</a>
+        <a href="/help" class="hover:text-slate-900 transition">Help</a>
       </nav>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2">
         {% if user %}
           <a href="{{ '/portal' if user.role.value == 'Customer' else '/dashboard' }}"
-            class="px-4 py-2 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
+            class="px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
             Open {{ 'Customer Portal' if user.role.value == 'Customer' else 'Workspace' }} &rarr;
           </a>
         {% else %}
-          <a href="/login?type=customer" class="hidden sm:inline-flex px-3.5 py-2 rounded-full border border-slate-200 hover:border-[#0F766E] text-xs font-semibold text-slate-700 transition">
-            Customer Login
+          <a href="/login?type=customer" class="hidden sm:inline-flex px-3.5 py-2 rounded-full border border-slate-200 hover:border-slate-400 text-xs font-semibold text-slate-700 transition">
+            Customer Portal
           </a>
-          <a href="/login?type=business" class="px-3.5 py-2 text-xs font-semibold text-slate-800 hover:text-[#E11D48] transition">Business Login</a>
-          <a href="/register" class="px-5 py-2 rounded-full bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">
-            Get Started
+          <a href="/login?type=business" class="px-3.5 py-2 text-xs font-semibold text-slate-800 hover:text-[#E11D48] transition">Sign In</a>
+          <a href="/register" class="px-5 py-2 rounded-full bg-[#0B0F19] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
+            Start Free Trial
           </a>
         {% endif %}
       </div>
     </div>
   </header>
 
-  <!-- Original Warm Sunlit Linen-to-Mint Hero -->
-  <section class="bg-gradient-to-br from-[#FFF7ED] via-[#FFFDF9] to-[#F0FDFA] border-b border-slate-200/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-      <!-- Left Column -->
-      <div class="lg:col-span-6 space-y-6">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-teal-200 text-xs font-semibold text-[#0F766E] shadow-2xs">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>{{ total_skus }} Live Catalog SKUs &middot; Business ERP &amp; Customer Portal</span>
-        </div>
-
-        <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.12]">
-          Unified <span class="text-[#E11D48]">inventory</span>, GST billing, and warehouse intelligence
-        </h1>
-
-        <p class="text-base text-slate-600 max-w-xl leading-relaxed">
-          Manage suppliers, rack bins, atomic order allocations, CGST/SGST tax invoices, and multi-tab Excel audits for your business—plus a self-service storefront for your customers.
-        </p>
-
-        <div class="flex flex-wrap items-center gap-3 pt-1">
-          <a href="/login?type=business" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-bold shadow-md transition">
-            <span>Business Sign In</span>
-            <i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </a>
-          <a href="/login?type=customer" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#0F766E] hover:bg-teal-800 text-white text-sm font-semibold shadow-sm transition">
-            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-            <span>Customer Order Portal</span>
-          </a>
-          <a href="/brochure" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-sm font-semibold transition">
-            <i data-lucide="book-open" class="w-4 h-4 text-[#E11D48]"></i>
-            <span>Brochure</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Right Column: Interactive Business / Customer Account Registration Card -->
-      <div class="lg:col-span-6">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 sm:p-8 max-w-md mx-auto lg:ml-auto">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <h2 class="font-display text-base font-bold text-slate-900">Create your account</h2>
-            <div class="inline-flex rounded-lg bg-slate-100 p-1 text-[11px] font-semibold">
-              <button type="button" id="hero-tab-biz" onclick="setHeroType('business')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs">Business</button>
-              <button type="button" id="hero-tab-cust" onclick="setHeroType('customer')" class="px-2.5 py-1 rounded-md text-slate-500">Customer</button>
-            </div>
+  <main>
+    <!-- Hero Section: Apple Spatial Clarity + Account Setup -->
+    <section class="relative overflow-hidden bg-[#FBFBFD] border-b border-slate-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-16 lg:pt-20 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <!-- Left Story -->
+        <div class="lg:col-span-6 space-y-6 reveal in-view">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>{{ total_skus }} Live Catalog SKUs &middot; Multi-Warehouse ERP &amp; Customer Portal</span>
           </div>
 
-          <div id="hero-err" class="hidden mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-slate-950 leading-[1.06]">
+            Smart Inventory.<br /><span class="text-[#E11D48]">Complete Control.</span>
+          </h1>
 
-          <form id="hero-signup-form" class="space-y-3">
-            <div id="hero-company-wrap" class="relative">
-              <i data-lucide="building-2" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-              <input id="h-company" type="text" required placeholder="Company / Store Name"
-                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
+          <p class="text-base text-slate-600 max-w-xl leading-relaxed">
+            Built for warehouses, distributors, and growing enterprises. Manage multi-location stock transfers, QR bin labels, Excel bulk imports, CGST/SGST tax invoices, and isolated customer ordering from one platform.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a href="/login?type=business" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0B0F19] hover:bg-slate-800 text-white text-sm font-semibold shadow-md transition">
+              <span>Business Sign In</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </a>
+            <a href="/login?type=customer" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-sm font-semibold transition">
+              <i data-lucide="shopping-bag" class="w-4 h-4 text-[#0F766E]"></i>
+              <span>Customer Order Portal</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Right Hero Visual + Interactive Account Card -->
+        <div class="lg:col-span-6 space-y-6">
+          <div class="relative rounded-3xl overflow-hidden border border-slate-200/80 shadow-2xl bg-white float-subtle">
+            <img src="/static/images/hero-command-center.jpg"
+              alt="ZenoStock IMS command center displaying real-time inventory analytics and warehouse rack status cards"
+              class="w-full h-64 sm:h-72 object-cover object-center" />
+          </div>
+
+          <!-- Streamlined Business / Customer Onboarding Card -->
+          <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="font-display text-sm font-bold text-slate-900">Launch a 14-Day Trial Workspace</h2>
+                <p class="text-[11px] text-slate-500">Isolated organization tenant or direct buyer account</p>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-100 p-1 text-[11px] font-semibold">
+                <button type="button" id="hero-tab-biz" onclick="setHeroType('business')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs">Business</button>
+                <button type="button" id="hero-tab-cust" onclick="setHeroType('customer')" class="px-2.5 py-1 rounded-md text-slate-500">Customer</button>
+              </div>
             </div>
-            <div class="relative">
-              <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-              <input id="h-fullname" type="text" required placeholder="Your Full Name"
-                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
-            </div>
-            <div class="relative">
-              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-              <input id="h-email" type="email" required placeholder="Email Address"
-                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
-            </div>
-            <div class="relative">
-              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-              <input id="h-password" type="password" required minlength="8" placeholder="Password (min 8 chars)"
-                class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-[#0F766E] outline-none" />
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <input id="h-country" type="text" value="India" readonly
-                class="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-700" />
-              <select id="h-state" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm">
+
+            <div id="hero-err" class="hidden mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+
+            <form id="hero-signup-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div id="hero-company-wrap" class="relative sm:col-span-2">
+                <input id="h-company" type="text" required aria-label="Company or Store Name" placeholder="Company / Store Name"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
+              </div>
+              <input id="h-fullname" type="text" required aria-label="Full Name" placeholder="Your Full Name"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
+              <input id="h-email" type="email" required aria-label="Email Address" placeholder="Work Email"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
+              <input id="h-password" type="password" required minlength="8" aria-label="Password" placeholder="Password (min 8 chars)"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
+              <div class="flex">
+                <span class="inline-flex items-center px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-[11px] font-mono font-semibold text-slate-700">+91</span>
+                <input id="h-phone" type="tel" required aria-label="Mobile number" placeholder="Mobile number"
+                  class="w-full px-3 py-2 rounded-r-lg border border-slate-300 text-xs font-mono focus:border-slate-900 outline-none" />
+              </div>
+              <select id="h-state" aria-label="State" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs">
                 <option value="Gujarat" data-code="24" selected>Gujarat (24)</option>
                 <option value="Maharashtra" data-code="27">Maharashtra (27)</option>
                 <option value="Karnataka" data-code="29">Karnataka (29)</option>
                 <option value="Delhi" data-code="07">Delhi (07)</option>
               </select>
-            </div>
-            <div class="flex">
-              <span class="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-xs font-mono font-semibold text-slate-700">+91</span>
-              <input id="h-phone" type="tel" required placeholder="Mobile number"
-                class="w-full px-3 py-2.5 rounded-r-lg border border-slate-300 text-sm font-mono focus:border-[#0F766E] outline-none" />
-            </div>
-            <button type="submit" id="h-submit"
-              class="w-full py-3 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white font-bold text-xs tracking-wider uppercase shadow-sm transition">
-              Create Business Account
+              <button type="submit" id="h-submit"
+                class="py-2 px-4 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white font-bold text-xs tracking-wide uppercase shadow-sm transition">
+                Create Business Account
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Apple-Inspired Interactive Product Showcase Tabs (Dark Obsidian Stage) -->
+    <section id="platform" class="bg-[#0B0F19] text-white py-20 border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-10 reveal">
+        <div class="max-w-2xl space-y-3">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-teal-400">Engineered for Precision</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">Every layer of inventory operations, unified.</h2>
+          <p class="text-sm text-slate-400">Switch between modules below to inspect how ZenoStock connects security, warehouse transfers, QR labels, and financial audits.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <!-- Interactive Pillar Selector -->
+          <div class="lg:col-span-5 space-y-3" role="tablist" aria-label="Platform capabilities">
+            {% for tab_id, tab_icon, tab_title, tab_desc in [
+              ('security', 'shield-check', '2FA Security, RBAC & Tenant Isolation', 'Granular role matrix across Super Admin, Owner, Admin, Manager, Staff, Auditor, and Customer with TOTP 2FA and account lockout.'),
+              ('globe', 'globe', 'Multi-Warehouse Stock & Transfers', 'Manage regional hubs independently, assign warehouse managers, and execute atomic transfers that block negative stock.'),
+              ('qr', 'qr-code', 'Mobile QR Labels & Instant Lookup', 'Generate printable SKU QR & barcode sheets and scan ZENO:SKU codes directly on warehouse floors.'),
+              ('excel', 'file-spreadsheet', 'Validated Excel Import & Audit Exports', 'Import .xlsx/.csv catalogs with duplicate SKU checks and export 3-tab workbooks or A4 GST bills.')
+            ] %}
+            <button type="button" role="tab" onclick="selectShowcase('{{ tab_id }}')" id="sc-btn-{{ tab_id }}"
+              class="sc-tab-btn w-full text-left p-4 rounded-2xl border transition-all duration-200 {% if loop.first %}bg-slate-900 border-indigo-500/70 shadow-lg{% else %}bg-slate-900/40 border-slate-800 hover:border-slate-700{% endif %}">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                  <i data-lucide="{{ tab_icon }}" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="font-display font-bold text-sm text-white">{{ tab_title }}</div>
+                  <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">{{ tab_desc }}</p>
+                </div>
+              </div>
             </button>
-          </form>
-        </div>
-      </div>
-    </div>
-  </section>
+            {% endfor %}
+          </div>
 
-  <!-- Platform Pillars -->
-  <section id="platform" class="bg-[#F8FAFC] py-16 border-b border-slate-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="text-center max-w-2xl mx-auto mb-12">
-        <span class="text-[11px] font-bold uppercase tracking-widest text-[#0F766E]">Two Portals, One Real-Time Ledger</span>
-        <h2 class="font-display text-3xl font-extrabold text-slate-900 mt-1">Built for warehouse teams and direct customers</h2>
+          <!-- Visual Stage -->
+          <div class="lg:col-span-7">
+            <div class="rounded-3xl border border-slate-800 bg-slate-900/70 p-3 shadow-2xl">
+              <img id="sc-img-security" src="/static/images/analytics-workspace-dark.jpg" loading="lazy"
+                alt="Dark workspace displaying 2FA protection, role permissions, and warehouse analytics"
+                class="sc-img w-full h-80 sm:h-96 object-cover rounded-2xl transition-opacity duration-300" />
+              <img id="sc-img-globe" src="/static/images/global-supply-globe.jpg" loading="lazy"
+                alt="3D architectural globe showing connected regional warehouse hubs"
+                class="sc-img hidden w-full h-80 sm:h-96 object-cover rounded-2xl transition-opacity duration-300" />
+              <img id="sc-img-qr" src="/static/images/warehouse-qr-mobile.jpg" loading="lazy"
+                alt="Smartphone scanning a warehouse box QR code with verified inventory count"
+                class="sc-img hidden w-full h-80 sm:h-96 object-cover rounded-2xl transition-opacity duration-300" />
+              <img id="sc-img-excel" src="/static/images/hero-command-center.jpg" loading="lazy"
+                alt="Inventory catalog charts and financial valuation sheets"
+                class="sc-img hidden w-full h-80 sm:h-96 object-cover rounded-2xl transition-opacity duration-300" />
+            </div>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-white rounded-2xl border border-slate-200 p-6">
-          <div class="w-10 h-10 rounded-xl bg-teal-50 text-[#0F766E] flex items-center justify-center mb-4">
-            <i data-lucide="boxes" class="w-5 h-5"></i>
-          </div>
-          <h3 class="font-display text-lg font-bold text-slate-900 mb-2">Batch &amp; Bin Control</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Track physical vs. committed stock across warehouse bins (`WH-AMD-A1`, `WH-SUR-B4`) with an immutable movement ledger.</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-6">
-          <div class="w-10 h-10 rounded-xl bg-rose-50 text-[#E11D48] flex items-center justify-center mb-4">
-            <i data-lucide="receipt" class="w-5 h-5"></i>
-          </div>
-          <h3 class="font-display text-lg font-bold text-slate-900 mb-2">GST Bills &amp; Brochures</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Auto-calculate CGST/SGST by HSN/SAC code, print customer &amp; vendor bills, and share downloadable PDF product brochures.</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-6">
-          <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
-            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
-          </div>
-          <h3 class="font-display text-lg font-bold text-slate-900 mb-2">Excel &amp; PDF Audit Studio</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Download 3-tab `.xlsx` workbooks with live `SUMIFS` formulas and charts, or Landscape A4 Category-grouped Audit PDFs.</p>
-        </div>
-      </div>
-    </div>
-  </section>
+    <!-- Live Inventory & QR Interactive Demonstration -->
+    <section id="qr-demo" class="bg-white py-20 border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center reveal">
+        <div class="lg:col-span-6 space-y-5">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-[#0F766E]">Interactive QR Demonstration</span>
+          <h2 class="font-display text-3xl font-extrabold text-slate-900">Scan a rack label. Verify stock in milliseconds.</h2>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Every active SKU in ZenoStock carries a scannable <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100">ZENO:SKU</code> tag, HSN tax code, and warehouse bin assignment. Select an item below to preview the mobile scan payload.
+          </p>
 
-  <!-- Live Warehouse Stock Preview -->
-  <section id="warehouses" class="bg-white py-16 border-b border-slate-200">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-      <div class="lg:col-span-5 space-y-4">
-        <span class="text-[11px] font-bold uppercase tracking-widest text-[#E11D48]">Live Inventory Preview</span>
-        <h2 class="font-display text-3xl font-extrabold text-slate-900">Real-time stock across every rack &amp; category</h2>
-        <p class="text-sm text-slate-600 leading-relaxed">Every sale, purchase receipt, and damage log updates inventory valuation instantaneously and triggers low-stock reorder alerts.</p>
-        <div class="pt-2 flex gap-3">
-          <a href="/brochure" class="px-5 py-2.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold transition">Explore Full Brochure</a>
-          <a href="/register?type=customer" class="px-5 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold transition">Order as Customer</a>
-        </div>
-      </div>
-      <div class="lg:col-span-7">
-        <div class="rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
-          <div class="px-5 py-3.5 bg-[#0F172A] text-white flex items-center justify-between text-xs font-semibold">
-            <span>Active Catalog Snapshot</span>
-            <span class="font-mono text-teal-300">{{ total_retail | money('₹') }} Total Retail</span>
-          </div>
-          <div class="divide-y divide-slate-100 text-xs">
+          <div class="space-y-2">
             {% for p in preview_products %}
-            <div class="px-5 py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-800 whitespace-nowrap">{{ p.sku }}</span>
+            <button type="button" onclick="previewQrItem('{{ p.sku }}', '{{ p.name|e }}', '{{ p.warehouse_bin }}', '{{ p.current_stock }}', '{{ p.hsn_code }}')"
+              class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition flex items-center justify-between gap-3 text-xs">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <span class="font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-900">{{ p.sku }}</span>
                 <span class="font-semibold text-slate-900 truncate">{{ p.name }}</span>
+              </span>
+              <span class="font-mono text-slate-500 shrink-0">{{ p.unit_price | money(currency_symbol | default('₹')) }} &middot; {{ p.current_stock }} qty</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="lg:col-span-6">
+          <div class="rounded-3xl border border-slate-200 bg-[#F8FAFC] p-6 space-y-5 shadow-sm">
+            <img src="/static/images/warehouse-qr-mobile.jpg" loading="lazy"
+              alt="Mobile device scanning QR inventory label over warehouse shelf"
+              class="w-full h-56 object-cover rounded-2xl border border-slate-200" />
+            <div id="demo-qr-card" class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-4 text-xs">
+              <div class="space-y-1">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Live Scan Payload</div>
+                <div id="demo-qr-sku" class="font-mono font-bold text-sm text-slate-900">
+                  {{ preview_products[0].sku if preview_products else 'SKU-ELC-1001' }}
+                </div>
+                <div id="demo-qr-meta" class="text-slate-500">
+                  {% if preview_products %}{{ preview_products[0].name }} &middot; {{ preview_products[0].warehouse_bin }} &middot; Stock: {{ preview_products[0].current_stock }}{% else %}Select a SKU to inspect{% endif %}
+                </div>
               </div>
-              <div class="flex items-center gap-3 shrink-0 font-mono tabular-nums">
-                <span class="text-slate-500 hidden sm:inline">{{ p.warehouse_bin }}</span>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {% if p.is_low_stock %}bg-[#FEF3C7] text-[#92400E]{% else %}bg-[#DCFCE7] text-[#166534]{% endif %}">
-                  {{ p.current_stock }} qty
-                </span>
+              <a href="/brochure" class="px-3.5 py-2 rounded-lg bg-slate-900 text-white font-semibold shrink-0">View Catalog</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works & Multi-Warehouse Section -->
+    <section id="warehouses" class="bg-[#FBFBFD] py-20 border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-12 reveal">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div class="lg:col-span-6">
+            <img src="/static/images/global-supply-globe.jpg" loading="lazy"
+              alt="Global supply chain hub arcs connecting multiple warehouses"
+              class="w-full h-72 object-cover rounded-3xl border border-slate-200 shadow-md" />
+          </div>
+          <div class="lg:col-span-6 space-y-4">
+            <span class="text-[11px] font-bold uppercase tracking-widest text-indigo-600">How It Works</span>
+            <h2 class="font-display text-3xl font-extrabold text-slate-900">Three steps from onboarding to audit-ready operations</h2>
+            <div class="space-y-4 pt-2 text-xs">
+              <div class="flex gap-3">
+                <span class="w-7 h-7 rounded-full bg-slate-900 text-white font-mono font-bold flex items-center justify-center shrink-0">1</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm">Configure Warehouses &amp; Import SKUs</div>
+                  <p class="text-slate-600 mt-0.5">Define regional storage locations, upload Excel/CSV catalogs with row validation, and print QR shelf labels.</p>
+                </div>
               </div>
+              <div class="flex gap-3">
+                <span class="w-7 h-7 rounded-full bg-slate-900 text-white font-mono font-bold flex items-center justify-center shrink-0">2</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm">Control Orders, Transfers &amp; GST Billing</div>
+                  <p class="text-slate-600 mt-0.5">Approve purchase receipts, run inter-warehouse stock transfers without negative-stock drift, and generate CGST/SGST bills.</p>
+                </div>
+              </div>
+              <div class="flex gap-3">
+                <span class="w-7 h-7 rounded-full bg-slate-900 text-white font-mono font-bold flex items-center justify-center shrink-0">3</span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm">Analyze Turnover, Loss &amp; Audit Logs</div>
+                  <p class="text-slate-600 mt-0.5">Give Auditors read-only report exports, predict low-stock days of cover, and verify encrypted JSON backups.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Industries Served -->
+        <div class="pt-4">
+          <h3 class="font-display text-xl font-bold text-slate-900 mb-5 text-center">Industries Designed For</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            {% for ind_icon, ind_title, ind_desc in [
+              ('cpu', 'Electronics & Hardware', 'Serial/batch tracking, HSN billing, and high-value stock protection.'),
+              ('truck', 'Wholesale & Distribution', 'Multi-warehouse buffer transfers and vendor purchase order tracking.'),
+              ('factory', 'Manufacturing & Raw Materials', 'Sub-category separation between raw inputs, consumables, and finished goods.'),
+              ('shopping-cart', 'B2B Corporate Procurement', 'Dedicated isolated Customer Portal for recurring institutional orders.')
+            ] %}
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+              <i data-lucide="{{ ind_icon }}" class="w-5 h-5 text-indigo-600"></i>
+              <div class="font-bold text-sm text-slate-900">{{ ind_title }}</div>
+              <p class="text-slate-600 leading-relaxed">{{ ind_desc }}</p>
             </div>
             {% endfor %}
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Integrations Strip -->
-  <section id="integrations" class="bg-[#F8FAFC] py-14 border-b border-slate-200">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center">
-      <h2 class="font-display text-2xl font-extrabold text-slate-900 mb-6">Ready for Indian GST, Payments &amp; Spreadsheets</h2>
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
-        {% for icon, title in [
-          ('file-spreadsheet', 'GST / HSN'),
-          ('indian-rupee', 'UPI / Razorpay'),
-          ('truck', 'Dispatch Tracking'),
-          ('table', 'Excel (.xlsx)'),
-          ('scan-barcode', 'Barcode Scan')
-        ] %}
-        <div class="p-4 rounded-xl border border-slate-200 bg-white flex flex-col items-center gap-2 text-slate-600">
-          <i data-lucide="{{ icon }}" class="w-5 h-5 text-[#0F766E]"></i>
-          <span class="text-xs font-bold text-slate-900">{{ title }}</span>
+    <!-- Subscription Plans & Enterprise Readiness CTA -->
+    <section class="bg-white py-20">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10 reveal">
+        <div class="text-center max-w-2xl mx-auto space-y-2">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-[#E11D48]">Commercial Plans</span>
+          <h2 class="font-display text-3xl font-extrabold text-slate-900">Built to scale from single store to multi-hub enterprise</h2>
+          <p class="text-sm text-slate-600">Start with a 14-day Trial workspace. Upgrade or configure limits anytime inside Administration.</p>
         </div>
-        {% endfor %}
-      </div>
-    </div>
-  </section>
 
-  <!-- Original Conversion Banner -->
-  <section class="bg-white py-16">
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-5">
-      <h2 class="font-display text-3xl font-extrabold text-slate-900">Ready to streamline every shelf and invoice?</h2>
-      <p class="text-sm text-slate-600">Sign in to your Business Workspace or Customer Portal, or create a new account in seconds.</p>
-      <div class="flex flex-wrap justify-center gap-3">
-        <a href="/register?type=business" class="px-6 py-3 rounded-full bg-[#E11D48] hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition">Create Business Account</a>
-        <a href="/register?type=customer" class="px-6 py-3 rounded-full bg-[#0F766E] hover:bg-teal-800 text-white text-sm font-bold shadow-sm transition">Create Customer Account</a>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
+          {% for plan, users_lim, skus_lim, desc in [
+            ('Trial / Starter', 'Up to 15 Users', 'Up to 500 SKUs', 'Full inventory catalog, GST billing, Excel/PDF exports, and Customer Order Portal.'),
+            ('Growth Operations', 'Up to 35 Users', 'Up to 2,500 SKUs', 'Multi-warehouse hub transfers, bulk Excel imports, and employee/supplier analytics.'),
+            ('Enterprise Suite', '50+ Users', '5,000+ SKUs', 'Granular RBAC permissions, Auditor role, 2FA TOTP enforcement, and backup verification.')
+          ] %}
+          <div class="rounded-2xl border border-slate-200 bg-[#FBFBFD] p-6 flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="font-display text-base font-bold text-slate-900">{{ plan }}</div>
+              <div class="font-mono text-indigo-600 font-semibold">{{ users_lim }} &middot; {{ skus_lim }}</div>
+              <p class="text-slate-600 leading-relaxed">{{ desc }}</p>
+            </div>
+            <a href="/register?type=business" class="text-center py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">Start 14-Day Trial</a>
+          </div>
+          {% endfor %}
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
-  <!-- Footer (#0B0F19) -->
-  <footer class="bg-[#0B0F19] text-slate-400 py-12">
+  <!-- Enterprise Footer -->
+  <footer class="bg-[#0B0F19] text-slate-400 py-14 border-t border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-xs">
-      <div class="space-y-2">
-        <div class="font-display text-base font-extrabold text-white">Zeno<span class="text-[#E11D48]">Stock</span></div>
-        <p class="leading-relaxed">Inventory management, GST billing, supplier tracking, and customer ordering.</p>
+      <div class="space-y-3">
+        <div class="flex items-center gap-2 font-display text-base font-extrabold text-white">
+          <img src="/static/images/favicon.svg" alt="ZenoStock Mark" class="w-6 h-6" />
+          <span>Zeno<span class="text-[#E11D48]">Stock</span></span>
+        </div>
+        <p class="leading-relaxed">Smart Inventory. Complete Control. Enterprise inventory, warehouse transfers, QR tracking, and GST billing.</p>
       </div>
       <div>
-        <div class="font-semibold text-white uppercase tracking-wider mb-3">Business</div>
+        <div class="font-semibold text-white uppercase tracking-wider mb-3">Platform</div>
         <ul class="space-y-2">
           <li><a href="/dashboard" class="hover:text-white">Operations Dashboard</a></li>
           <li><a href="/inventory" class="hover:text-white">Inventory Catalog</a></li>
-          <li><a href="/orders" class="hover:text-white">Orders &amp; Bills</a></li>
+          <li><a href="/warehouses" class="hover:text-white">Multi-Warehouse Hub</a></li>
           <li><a href="/reports" class="hover:text-white">Reports &amp; Export Studio</a></li>
         </ul>
       </div>
       <div>
-        <div class="font-semibold text-white uppercase tracking-wider mb-3">Customers</div>
+        <div class="font-semibold text-white uppercase tracking-wider mb-3">Resources &amp; Trust</div>
         <ul class="space-y-2">
-          <li><a href="/portal" class="hover:text-white">Customer Order Portal</a></li>
+          <li><a href="/about" class="hover:text-white">About ZenoStock</a></li>
+          <li><a href="/security" class="hover:text-white">Enterprise Security</a></li>
+          <li><a href="/help" class="hover:text-white">Help Center &amp; Docs</a></li>
           <li><a href="/brochure" class="hover:text-white">Digital Product Brochure</a></li>
-          <li><a href="/login?type=customer" class="hover:text-white">Customer Sign In</a></li>
         </ul>
       </div>
       <div>
-        <div class="font-semibold text-white uppercase tracking-wider mb-3">Access</div>
+        <div class="font-semibold text-white uppercase tracking-wider mb-3">Legal &amp; Access</div>
         <ul class="space-y-2">
-          <li><a href="/login?type=business" class="hover:text-white">Business Login</a></li>
-          <li><a href="/register?type=business" class="hover:text-white">Register Business</a></li>
-          <li><a href="/register?type=customer" class="hover:text-white">Register Customer</a></li>
+          <li><a href="/privacy" class="hover:text-white">Privacy &amp; Cookie Notice</a></li>
+          <li><a href="/terms" class="hover:text-white">Terms &amp; Conditions</a></li>
+          <li><a href="/login?type=business" class="hover:text-white">Business Sign In</a></li>
+          <li><a href="/login?type=customer" class="hover:text-white">Customer Portal Login</a></li>
         </ul>
       </div>
     </div>
@@ -318,6 +415,24 @@
         tabB.className = "px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs";
         tabC.className = "px-2.5 py-1 rounded-md text-slate-500";
       }
+    }
+
+    function selectShowcase(key) {
+      document.querySelectorAll(".sc-img").forEach(img => img.classList.add("hidden"));
+      const target = document.getElementById("sc-img-" + key);
+      if (target) target.classList.remove("hidden");
+
+      document.querySelectorAll(".sc-tab-btn").forEach(btn => {
+        const active = btn.id === ("sc-btn-" + key);
+        btn.className = active
+          ? "sc-tab-btn w-full text-left p-4 rounded-2xl border transition-all duration-200 bg-slate-900 border-indigo-500/70 shadow-lg"
+          : "sc-tab-btn w-full text-left p-4 rounded-2xl border transition-all duration-200 bg-slate-900/40 border-slate-800 hover:border-slate-700";
+      });
+    }
+
+    function previewQrItem(sku, name, bin, stock, hsn) {
+      document.getElementById("demo-qr-sku").textContent = "ZENO:" + sku;
+      document.getElementById("demo-qr-meta").textContent = `${name} · Bin ${bin} · HSN ${hsn} · Stock: ${stock}`;
     }
 
     document.getElementById("hero-signup-form").addEventListener("submit", async (e) => {
@@ -355,6 +470,20 @@
         setHeroType(heroAccountType);
       }
     });
+
+    if ("IntersectionObserver" in window) {
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in-view");
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll(".reveal").forEach((el) => obs.observe(el));
+    } else {
+      document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in-view"));
+    }
 
     if (window.lucide) window.lucide.createIcons();
   </script>

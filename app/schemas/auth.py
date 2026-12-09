@@ -10,6 +10,7 @@ from app.models.user import UserRole
 class LoginRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=255)
     password: str = Field(..., min_length=4, max_length=128)
+    totp_code: str | None = Field(default=None, max_length=12)
 
 
 class RegisterRequest(BaseModel):
@@ -44,6 +45,17 @@ class UserUpdate(BaseModel):
     role: UserRole | None = None
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
+    unlock_account: bool | None = None
+    permissions: dict[str, bool] | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=4, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class TotpVerifyRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=12)
 
 
 class UserOut(BaseModel):
@@ -54,7 +66,13 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     role: UserRole
+    organization_id: int | None = None
     is_active: bool
+    totp_enabled: bool = False
+    failed_login_attempts: int = 0
+    locked_until: datetime | None = None
+    permissions: dict[str, bool] = {}
+    last_login_ip: str | None = None
     last_login_at: datetime | None = None
     created_at: datetime
 

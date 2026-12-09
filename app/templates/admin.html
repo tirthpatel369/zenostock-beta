@@ -5,6 +5,7 @@
 {% block page_subtitle %}User RBAC management, typed system settings, backups, and audit logs{% endblock %}
 
 {% block header_actions %}
+{% if not is_auditor %}
 <a href="/api/v1/admin/backup" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
   <i data-lucide="download" class="w-3.5 h-3.5"></i>
   <span>Download JSON Backup</span>
@@ -13,9 +14,92 @@
   <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
   <span>Create User</span>
 </button>
+{% endif %}
 {% endblock %}
 
 {% block content %}
+<!-- Enterprise Organization Plan, Security 2FA, and Disaster Recovery Cards -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+  <!-- Organization & Commercial Subscription -->
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-900 dark:text-white">Organization &amp; Plan</h2>
+      {% if org %}
+      {{ badge(org.plan_tier ~ ' · ' ~ org.subscription_status, 'success' if org.subscription_status == 'Active' else 'warning') }}
+      {% endif %}
+    </div>
+    {% if org %}
+    <div class="text-xs text-slate-600 dark:text-slate-300 space-y-1">
+      <div class="font-semibold text-slate-900 dark:text-white">{{ org.name }}</div>
+      <div class="font-mono text-[11px] text-slate-500">GSTIN: {{ org.gstin }} &middot; State {{ org.state_code }}</div>
+      <div class="pt-1 flex justify-between font-mono text-[11px]">
+        <span>Users: <strong>{{ org.current_users }}/{{ org.max_users }}</strong></span>
+        <span>SKUs: <strong>{{ org.current_skus }}/{{ org.max_skus }}</strong></span>
+      </div>
+    </div>
+    {% if not is_auditor %}
+    <form id="org-form" class="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs">
+      <select id="org-plan" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+        {% for pl in ['Trial', 'Starter', 'Growth', 'Enterprise'] %}
+        <option value="{{ pl }}" {% if org.plan_tier == pl %}selected{% endif %}>{{ pl }}</option>
+        {% endfor %}
+      </select>
+      <select id="org-status" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+        {% for st in ['Active', 'Trialing', 'Suspended'] %}
+        <option value="{{ st }}" {% if org.subscription_status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="col-span-2 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white font-semibold">Save Subscription Settings</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <!-- Two-Factor Auth (2FA) & Password Security -->
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-900 dark:text-white">Account 2FA &amp; Security</h2>
+      {{ badge("2FA Enabled" if user.totp_enabled else "2FA Off", "success" if user.totp_enabled else "warning") }}
+    </div>
+    <p class="text-xs text-slate-500">Protect your administrator session with RFC-6238 authenticator 2FA.</p>
+    {% if not user.totp_enabled %}
+    <button type="button" onclick="setupTwoFactor()" class="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Generate 2FA Secret</button>
+    <div id="totp-setup-box" class="hidden space-y-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+      <div class="font-mono break-all text-[11px]">Secret: <strong id="totp-secret-text"></strong></div>
+      <div class="flex gap-2">
+        <input id="totp-enable-code" type="text" maxlength="6" placeholder="6-digit code" class="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono" />
+        <button type="button" onclick="enableTwoFactor()" class="px-3 py-1.5 rounded bg-emerald-600 text-white font-semibold">Verify</button>
+      </div>
+    </div>
+    {% else %}
+    <div class="flex gap-2">
+      <input id="totp-disable-code" type="text" maxlength="6" placeholder="2FA code to disable" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono" />
+      <button type="button" onclick="disableTwoFactor()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold">Disable 2FA</button>
+    </div>
+    {% endif %}
+    <button type="button" onclick="openModal('pw-modal')" class="w-full py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">Change My Password</button>
+  </div>
+
+  <!-- Disaster Recovery & Health Check -->
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-bold text-slate-900 dark:text-white">Disaster Recovery &amp; Health</h2>
+      <button type="button" onclick="checkSystemHealth()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Run Health Check</button>
+    </div>
+    <div id="health-box" class="text-xs text-slate-500 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono">Click "Run Health Check" to test DB latency.</div>
+    {% if not is_auditor %}
+    <div class="space-y-2 pt-1">
+      <label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Verify &amp; Restore JSON Snapshot</label>
+      <input id="restore-file" type="file" accept=".json" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-slate-100 file:text-slate-700 file:font-semibold" />
+      <div class="flex gap-2">
+        <button type="button" onclick="runBackupRestore(true)" class="flex-1 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">Dry-Run Verify</button>
+        <button type="button" onclick="runBackupRestore(false)" class="flex-1 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Restore Settings</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
 <!-- Users Section -->
 <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
   <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -257,9 +341,60 @@
         <label id="usr-pass-label" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password *</label>
         <input id="usr-password" type="password" minlength="8" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
       </div>
+      <div id="usr-perms-section" class="hidden space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Granular Permissions</span>
+          <label class="inline-flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
+            <input id="usr-unlock" type="checkbox" class="rounded border-slate-300" />
+            <span>Unlock Locked Account</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          {% for pkey, plabel in [
+            ('view_inventory', 'View Inventory'),
+            ('add_inventory', 'Add Products'),
+            ('edit_inventory', 'Edit Products'),
+            ('delete_inventory', 'Delete Products'),
+            ('issue_stock', 'Issue Stock'),
+            ('return_stock', 'Return Stock'),
+            ('export_data', 'Export Reports'),
+            ('manage_warehouses', 'Manage Warehouses'),
+            ('manage_users', 'Manage Users')
+          ] %}
+          <label class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <input type="checkbox" class="usr-perm-cb rounded border-slate-300 text-indigo-600" data-perm-key="{{ pkey }}" />
+            <span>{{ plabel }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
       <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
         <button type="button" onclick="closeModal('user-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Cancel</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Save User</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Change Password Modal -->
+<div id="pw-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-sm w-full p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold">Change Account Password</h3>
+      <button type="button" onclick="closeModal('pw-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="pw-form" class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold mb-1">Current Password *</label>
+        <input id="pw-current" type="password" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">New Password (min 8 chars) *</label>
+        <input id="pw-new" type="password" required minlength="8" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('pw-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Update Password</button>
       </div>
     </form>
   </div>
@@ -340,6 +475,7 @@
     document.getElementById("usr-active").checked = true;
     document.getElementById("usr-password").required = true;
     document.getElementById("usr-pass-label").textContent = "Password (min 8 chars) *";
+    document.getElementById("usr-perms-section").classList.add("hidden");
     openModal("user-modal");
   }
 
@@ -355,6 +491,11 @@
     document.getElementById("usr-password").value = "";
     document.getElementById("usr-password").required = false;
     document.getElementById("usr-pass-label").textContent = "New Password (leave blank to keep)";
+    document.getElementById("usr-unlock").checked = false;
+    document.getElementById("usr-perms-section").classList.remove("hidden");
+    document.querySelectorAll(".usr-perm-cb").forEach((cb) => {
+      cb.checked = !!(u.permissions && u.permissions[cb.dataset.permKey]);
+    });
     openModal("user-modal");
   }
 
@@ -364,11 +505,17 @@
     const password = document.getElementById("usr-password").value;
     try {
       if (id) {
+        const permissions = {};
+        document.querySelectorAll(".usr-perm-cb").forEach((cb) => {
+          permissions[cb.dataset.permKey] = cb.checked;
+        });
         const payload = {
           full_name: document.getElementById("usr-fullname").value.trim(),
           email: document.getElementById("usr-email").value.trim(),
           role: document.getElementById("usr-role").value,
           is_active: document.getElementById("usr-active").checked,
+          unlock_account: document.getElementById("usr-unlock").checked,
+          permissions,
         };
         if (password) payload.password = password;
         await apiRequest(`/api/v1/users/${id}`, { method: "PATCH", body: payload });
@@ -401,7 +548,8 @@
       "email": u.email,
       "full_name": u.full_name,
       "role": u.role.value,
-      "is_active": u.is_active
+      "is_active": u.is_active,
+      "permissions": u.permissions
     } | tojson }}{% if not loop.last %},{% endif %}
     {% endfor %}
   };
@@ -441,6 +589,107 @@
       document.getElementById("set-desc").value.trim()
     );
   });
+
+  const orgForm = document.getElementById("org-form");
+  if (orgForm) {
+    orgForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest("/api/v1/admin/organization/{{ org.id if org else 1 }}", {
+          method: "PATCH",
+          body: {
+            plan_tier: document.getElementById("org-plan").value,
+            subscription_status: document.getElementById("org-status").value,
+          },
+        });
+        showToast("Subscription settings saved");
+        setTimeout(() => window.location.reload(), 450);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  }
+
+  async function setupTwoFactor() {
+    try {
+      const res = await apiRequest("/api/v1/auth/2fa/setup", { method: "POST" });
+      document.getElementById("totp-secret-text").textContent = res.secret;
+      document.getElementById("totp-setup-box").classList.remove("hidden");
+      showToast("Add this secret to Google Authenticator / Authy and enter code");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function enableTwoFactor() {
+    const code = document.getElementById("totp-enable-code").value.trim();
+    try {
+      await apiRequest("/api/v1/auth/2fa/enable", { method: "POST", body: { code } });
+      showToast("Two-Factor Authentication enabled!");
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function disableTwoFactor() {
+    const code = document.getElementById("totp-disable-code").value.trim();
+    try {
+      await apiRequest("/api/v1/auth/2fa/disable", { method: "POST", body: { code } });
+      showToast("Two-Factor Authentication disabled");
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  document.getElementById("pw-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/api/v1/auth/change-password", {
+        method: "POST",
+        body: {
+          current_password: document.getElementById("pw-current").value,
+          new_password: document.getElementById("pw-new").value,
+        },
+      });
+      showToast("Password updated");
+      closeModal("pw-modal");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  async function checkSystemHealth() {
+    const box = document.getElementById("health-box");
+    try {
+      const res = await apiRequest("/health/details");
+      box.textContent = `DB: ${res.database} (${res.db_latency_ms}ms) · Users: ${res.counts.users} · SKUs: ${res.counts.products}`;
+    } catch (err) {
+      box.textContent = `Health check failed: ${err.message}`;
+    }
+  }
+
+  async function runBackupRestore(dryRun) {
+    const inp = document.getElementById("restore-file");
+    if (!inp || !inp.files || !inp.files[0]) {
+      showToast("Select a .json backup snapshot first", "warning");
+      return;
+    }
+    try {
+      const txt = await inp.files[0].text();
+      const backup = JSON.parse(txt);
+      const res = await apiRequest("/api/v1/admin/restore", {
+        method: "POST",
+        body: { backup, dry_run: dryRun },
+      });
+      showToast(dryRun
+        ? `Verified snapshot OK (${res.snapshot_counts.products} products, ${res.snapshot_counts.system_settings} settings)`
+        : `Restored ${res.restored_settings} system settings cleanly`);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
 
   renderAuditLogs();
 </script>

@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Multi-Warehouse &amp; QR Operations — {{ app_name }}{% endblock %}
+{% block page_title %}Multi-Warehouse &amp; Transfers{% endblock %}
+{% block page_subtitle %}Location-wise stock tracking, inter-warehouse transfers, and QR bin lookup{% endblock %}
+
+{% block header_actions %}
+<div class="flex items-center gap-2">
+  <a href="/inventory/labels" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+    <i data-lucide="qr-code" class="w-3.5 h-3.5 text-indigo-500"></i>
+    <span>QR &amp; Barcode Labels</span>
+  </a>
+  {% if is_manager_or_admin %}
+  <button type="button" onclick="openModal('wh-modal')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white text-xs font-semibold transition">
+    <i data-lucide="warehouse" class="w-3.5 h-3.5"></i>
+    <span>Add Warehouse</span>
+  </button>
+  {% endif %}
+  {% if not is_auditor %}
+  <button type="button" onclick="openModal('transfer-modal')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+    <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+    <span>Transfer Stock</span>
+  </button>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- QR Scan Lookup Strip -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+      <i data-lucide="scan-line" class="w-5 h-5"></i>
+    </div>
+    <div>
+      <div class="text-sm font-bold text-slate-900 dark:text-white">QR / Barcode Instant Lookup</div>
+      <div class="text-xs text-slate-500">Scan or paste SKU or QR payload (e.g. <code class="font-mono">ZENO:SKU-ELC-1001</code>) to check warehouse availability</div>
+    </div>
+  </div>
+  <div class="flex items-center gap-2">
+    <input id="qr-scan-input" type="text" placeholder="Scan QR / SKU..." onkeydown="if(event.key==='Enter'){lookupQrSku();}"
+      class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono w-56 focus:ring-2 focus:ring-indigo-500 outline-none" />
+    <button type="button" onclick="lookupQrSku()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Lookup</button>
+  </div>
+</div>
+<div id="qr-scan-result" class="hidden mb-6 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-800 text-xs flex flex-wrap items-center justify-between gap-3"></div>
+
+<!-- Warehouse Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
+  {% for w in warehouses %}
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-200">{{ w.code }}</span>
+        <h3 class="font-display font-bold text-sm text-slate-900 dark:text-white mt-2">{{ w.name }}</h3>
+        <p class="text-xs text-slate-500">{{ w.city }}</p>
+      </div>
+      {{ badge("Active" if w.is_active else "Inactive", "success" if w.is_active else "neutral") }}
+    </div>
+    <p class="text-xs text-slate-500 truncate">{{ w.address or "No address specified" }}</p>
+    <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+      <span class="text-slate-500">Manager: <strong class="text-slate-800 dark:text-slate-200">{{ w.manager.full_name if w.manager else "Unassigned" }}</strong></span>
+      {% if is_manager_or_admin %}
+      <button type="button" onclick="openSetWhStock({{ w.id }})" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">+ Set Stock</button>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="col-span-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
+    No warehouses configured yet.
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Warehouse Stock Breakdown & Inter-Warehouse Transfers -->
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+  <!-- Warehouse Stock -->
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900 dark:text-white">Warehouse-Wise Availability</h2>
+        <p class="text-xs text-slate-500">Physical units allocated per warehouse location &amp; bin</p>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-4 py-2.5 text-left">Warehouse</th>
+            <th class="px-4 py-2.5 text-left">Product / SKU</th>
+            <th class="px-4 py-2.5 text-left">Bin</th>
+            <th class="px-4 py-2.5 text-right">Qty</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for ws in warehouse_stocks %}
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <td class="px-4 py-2.5 font-mono font-semibold">{{ ws.warehouse.code }}</td>
+            <td class="px-4 py-2.5">
+              <div class="font-medium text-slate-900 dark:text-white">{{ ws.product.name }}</div>
+              <div class="font-mono text-[11px] text-slate-400">{{ ws.product.sku }}</div>
+            </td>
+            <td class="px-4 py-2.5 font-mono text-slate-500">{{ ws.bin_location }}</td>
+            <td class="px-4 py-2.5 text-right font-mono font-bold tabular-nums">{{ ws.quantity }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="px-4 py-8 text-center text-slate-500">No warehouse allocations recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Inter-Warehouse Transfers -->
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+      <h2 class="text-sm font-bold text-slate-900 dark:text-white">Inter-Warehouse Transfer Ledger</h2>
+      <p class="text-xs text-slate-500">Atomic transfers with negative-stock prevention and approval workflow</p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-4 py-2.5 text-left">Transfer #</th>
+            <th class="px-4 py-2.5 text-left">Route</th>
+            <th class="px-4 py-2.5 text-left">Item</th>
+            <th class="px-4 py-2.5 text-right">Qty</th>
+            <th class="px-4 py-2.5 text-left">Status</th>
+            <th class="px-4 py-2.5 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for t in transfers %}
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <td class="px-4 py-2.5 font-mono font-bold">{{ t.transfer_number }}</td>
+            <td class="px-4 py-2.5 font-mono">{{ t.from_warehouse.code }} &rarr; {{ t.to_warehouse.code }}</td>
+            <td class="px-4 py-2.5 font-mono">{{ t.product.sku }}</td>
+            <td class="px-4 py-2.5 text-right font-mono font-semibold">{{ t.quantity }}</td>
+            <td class="px-4 py-2.5">
+              {% if t.status == 'Completed' %}{{ badge(t.status, 'success') }}
+              {% elif t.status == 'Rejected' %}{{ badge(t.status, 'danger') }}
+              {% else %}{{ badge(t.status, 'warning') }}{% endif %}
+            </td>
+            <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
+              {% if is_manager_or_admin and t.status == 'Pending' %}
+              <button type="button" onclick="resolveTransfer({{ t.id }}, 'complete')" class="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold">Approve</button>
+              <button type="button" onclick="resolveTransfer({{ t.id }}, 'reject')" class="px-2 py-1 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">Reject</button>
+              {% else %}
+              <span class="text-slate-400">&mdash;</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No inter-warehouse transfers recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add Warehouse Modal -->
+<div id="wh-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold">Add Warehouse Location</h3>
+      <button type="button" onclick="closeModal('wh-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="wh-form" class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Code *</label>
+          <input id="wh-code" type="text" required placeholder="WH-BOM" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono uppercase" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">City *</label>
+          <input id="wh-city" type="text" required placeholder="Mumbai" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Warehouse Name *</label>
+        <input id="wh-name" type="text" required placeholder="Mumbai West Fulfillment Hub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Assigned Manager</label>
+        <select id="wh-manager" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs">
+          <option value="">Unassigned</option>
+          {% for u in managers %}
+          <option value="{{ u.id }}">{{ u.full_name }} ({{ u.role.value }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Address</label>
+        <input id="wh-addr" type="text" placeholder="Plot 12, Bhiwandi Logistics Park" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('wh-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Create Warehouse</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Set Warehouse Stock Modal -->
+<div id="wh-stock-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold">Assign Warehouse Bin Stock</h3>
+      <button type="button" onclick="closeModal('wh-stock-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="wh-stock-form" class="space-y-3">
+      <input type="hidden" id="ws-wh-id" />
+      <div>
+        <label class="block text-xs font-semibold mb-1">Product *</label>
+        <select id="ws-prod-id" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs">
+          {% for p in products %}
+          <option value="{{ p.id }}">{{ p.sku }} &mdash; {{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Quantity *</label>
+          <input id="ws-qty" type="number" min="0" required value="10" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Bin Location *</label>
+          <input id="ws-bin" type="text" required value="A1-01" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('wh-stock-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Save Allocation</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Transfer Modal -->
+<div id="transfer-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-base font-bold">Request Inter-Warehouse Transfer</h3>
+      <button type="button" onclick="closeModal('transfer-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <form id="transfer-form" class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">From Warehouse *</label>
+          <select id="tr-from" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs">
+            {% for w in warehouses %}
+            <option value="{{ w.id }}">{{ w.code }} ({{ w.city }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">To Warehouse *</label>
+          <select id="tr-to" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs">
+            {% for w in warehouses %}
+            <option value="{{ w.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ w.code }} ({{ w.city }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Product *</label>
+        <select id="tr-prod" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs">
+          {% for p in products %}
+          <option value="{{ p.id }}">{{ p.sku }} &mdash; {{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Quantity *</label>
+        <input id="tr-qty" type="number" min="1" value="5" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold mb-1">Notes</label>
+        <input id="tr-notes" type="text" placeholder="Rebalancing regional buffer stock" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('transfer-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">Cancel</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Submit Transfer</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const WH_PRODUCTS = {{ products_json | tojson }};
+  const WH_ALLOCS = {{ allocs_json | tojson }};
+
+  function openSetWhStock(whId) {
+    document.getElementById("ws-wh-id").value = whId;
+    openModal("wh-stock-modal");
+  }
+
+  function lookupQrSku() {
+    let raw = (document.getElementById("qr-scan-input").value || "").trim().toUpperCase();
+    if (raw.startsWith("ZENO:")) raw = raw.slice(5);
+    const out = document.getElementById("qr-scan-result");
+    const prod = WH_PRODUCTS.find(p => p.sku.toUpperCase() === raw);
+    if (!prod) {
+      out.className = "mb-6 p-4 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-800 text-xs flex items-center justify-between";
+      out.innerHTML = `<span class="font-semibold text-rose-700 dark:text-rose-300">No active SKU found matching "${imsEscape(raw)}".</span>`;
+      out.classList.remove("hidden");
+      return;
+    }
+    const locs = WH_ALLOCS.filter(a => a.sku.toUpperCase() === raw).map(a => `${a.warehouse_code} (${a.bin_location}): ${a.quantity}`).join(" | ");
+    out.className = "mb-6 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-800 text-xs flex flex-wrap items-center justify-between gap-3";
+    out.innerHTML = `
+      <div>
+        <span class="font-mono font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-900 mr-2">${imsEscape(prod.sku)}</span>
+        <strong class="text-slate-900 dark:text-white">${imsEscape(prod.name)}</strong>
+        <span class="ml-2 text-slate-600 dark:text-slate-300">Total Stock: <strong>${prod.current_stock}</strong>${locs ? " &middot; " + imsEscape(locs) : ""}</span>
+      </div>
+      <a href="/inventory?search=${encodeURIComponent(prod.sku)}" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold">Open in Catalog &rarr;</a>
+    `;
+    out.classList.remove("hidden");
+  }
+
+  document.getElementById("wh-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const mgr = document.getElementById("wh-manager").value;
+    try {
+      await apiRequest("/api/v1/warehouses", {
+        method: "POST",
+        body: {
+          code: document.getElementById("wh-code").value.trim(),
+          name: document.getElementById("wh-name").value.trim(),
+          city: document.getElementById("wh-city").value.trim(),
+          address: document.getElementById("wh-addr").value.trim(),
+          manager_id: mgr ? parseInt(mgr, 10) : null,
+        },
+      });
+      showToast("Warehouse added");
+      setTimeout(() => window.location.reload(), 400);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("wh-stock-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const whId = document.getElementById("ws-wh-id").value;
+    try {
+      await apiRequest(`/api/v1/warehouses/${whId}/stocks`, {
+        method: "PUT",
+        body: {
+          product_id: parseInt(document.getElementById("ws-prod-id").value, 10),
+          quantity: parseInt(document.getElementById("ws-qty").value, 10),
+          bin_location: document.getElementById("ws-bin").value.trim(),
+        },
+      });
+      showToast("Warehouse stock updated");
+      setTimeout(() => window.location.reload(), 400);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  document.getElementById("transfer-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/api/v1/warehouses/transfers", {
+        method: "POST",
+        body: {
+          from_warehouse_id: parseInt(document.getElementById("tr-from").value, 10),
+          to_warehouse_id: parseInt(document.getElementById("tr-to").value, 10),
+          product_id: parseInt(document.getElementById("tr-prod").value, 10),
+          quantity: parseInt(document.getElementById("tr-qty").value, 10),
+          notes: document.getElementById("tr-notes").value.trim(),
+        },
+      });
+      showToast("Transfer request created");
+      setTimeout(() => window.location.reload(), 400);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  async function resolveTransfer(id, action) {
+    try {
+      await apiRequest(`/api/v1/warehouses/transfers/${id}`, {
+        method: "PATCH",
+        body: { action },
+      });
+      showToast(action === "complete" ? "Transfer approved & completed" : "Transfer rejected");
+      setTimeout(() => window.location.reload(), 400);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+</script>
+{% endblock %}

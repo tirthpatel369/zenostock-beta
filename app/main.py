@@ -1,17 +1,23 @@
 """FastAPI application entrypoint, security middleware, and exception handlers."""
 
 from pathlib import Path
+import time
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.api.v1 import admin, auth, dashboard, orders, products, suppliers
+from app.api.v1 import admin, auth, dashboard, enterprise, orders, products, suppliers
 from app.core.config import get_settings
 from app.core.exceptions import IMSException
 from app.core.logging_config import configure_logging, get_logger
+from app.db.session import get_db
+from app.models.product import Product
+from app.models.user import User
 from app.web import routes as web_routes
 
 settings = get_settings()
@@ -86,8 +92,25 @@ def create_app() -> FastAPI:
     def health_check() -> dict:
         return {"status": "ok", "app": settings.APP_NAME, "env": settings.APP_ENV}
 
+    @application.get("/health/details", tags=["Health"])
+    def health_details(db: Session = Depends(get_db)) -> dict:
+        t0 = time.perf_counter()
+        db.execute(text("SELECT 1"))
+        latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+        users_count = db.scalar(select(func.count(User.id))) or 0
+        products_count = db.scalar(select(func.count(Product.id))) or 0
+        return {
+            "status": "ok",
+            "app": settings.APP_NAME,
+            "env": settings.APP_ENV,
+            "database": "connected",
+            "db_latency_ms": latency_ms,
+            "counts": {"users": int(users_count), "products": int(products_count)},
+        }
+
     api_prefix = "/api/v1"
     application.include_router(auth.router, prefix=api_prefix)
+    application.include_router(enterprise.router, prefix=api_prefix)
     application.include_router(products.router, prefix=api_prefix)
     application.include_router(suppliers.router, prefix=api_prefix)
     application.include_router(orders.router, prefix=api_prefix)

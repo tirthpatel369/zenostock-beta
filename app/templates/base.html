@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token }}" />
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -67,17 +68,20 @@
           {% if is_customer %}
           {% set nav_items = [
             ('portal', '/portal', 'shopping-bag', 'Customer Portal'),
-            ('brochure', '/brochure', 'book-open', 'Product Brochure')
+            ('brochure', '/brochure', 'book-open', 'Product Brochure'),
+            ('support', '/support', 'life-buoy', 'Help & Support')
           ] %}
           {% else %}
           {% set nav_items = [
             ('dashboard', '/dashboard', 'layout-dashboard', 'Dashboard'),
             ('inventory', '/inventory', 'boxes', 'Inventory Catalog'),
+            ('warehouses', '/warehouses', 'warehouse', 'Warehouses'),
             ('movements', '/movements', 'arrow-left-right', 'Stock Movements'),
             ('suppliers', '/suppliers', 'truck', 'Suppliers'),
             ('orders', '/orders', 'clipboard-list', 'Orders & Bills'),
             ('reports', '/reports', 'bar-chart-3', 'Reports & Exports'),
-            ('brochure', '/brochure', 'book-open', 'Product Brochure')
+            ('brochure', '/brochure', 'book-open', 'Product Brochure'),
+            ('support', '/support', 'life-buoy', 'Help & Support')
           ] %}
           {% endif %}
           {% for key, href, icon, label in nav_items %}
@@ -93,7 +97,7 @@
           </a>
           {% endfor %}
 
-          {% if is_admin %}
+          {% if is_admin or is_auditor %}
           <div class="pt-3 mt-3 border-t border-slate-800">
             <div class="sidebar-label px-3 pb-1.5 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">System</div>
             <a href="/admin" title="Administration"
@@ -165,6 +169,10 @@
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span>{{ company_name }}</span>
           </span>
+          <a href="/support" title="Help Center & Guided Walkthrough" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="help-circle" class="w-3.5 h-3.5 text-indigo-500"></i>
+            <span>Help</span>
+          </a>
 
           {% if not is_customer %}
           <!-- + Quick Create Dropdown -->

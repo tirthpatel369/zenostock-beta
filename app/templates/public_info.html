@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>
+    {% if page_key == 'about' %}About ZenoStock{% elif page_key == 'security' %}Enterprise Security{% elif page_key == 'help' %}Help Center &amp; Documentation{% elif page_key == 'privacy' %}Privacy Policy{% else %}Terms of Service{% endif %} — {{ app_name }}
+  </title>
+  <meta name="description" content="ZenoStock IMS enterprise documentation, security architecture, privacy policy, and terms of service." />
+  <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    *:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
+  </style>
+</head>
+<body class="bg-[#FBFBFD] text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-2.5 font-extrabold text-lg tracking-tight">
+        <img src="/static/images/favicon.svg" alt="ZenoStock Logo" class="w-8 h-8" />
+        <span>Zeno<span class="text-[#E11D48]">Stock</span></span>
+      </a>
+      <nav aria-label="Public navigation" class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+        <a href="/about" class="hover:text-slate-900 {% if page_key == 'about' %}text-slate-900 font-semibold{% endif %}">About</a>
+        <a href="/security" class="hover:text-slate-900 {% if page_key == 'security' %}text-slate-900 font-semibold{% endif %}">Security</a>
+        <a href="/help" class="hover:text-slate-900 {% if page_key == 'help' %}text-slate-900 font-semibold{% endif %}">Help Center</a>
+        <a href="/brochure" class="hover:text-slate-900">Brochure</a>
+      </nav>
+      <div class="flex items-center gap-2">
+        {% if user %}
+          <a href="{{ '/portal' if user.role.value == 'Customer' else '/dashboard' }}" class="px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold">Open Workspace</a>
+        {% else %}
+          <a href="/login" class="px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold">Sign In</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 space-y-8">
+    {% if page_key == 'about' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">About ZenoStock</span>
+        <h1 class="text-4xl font-extrabold tracking-tight">Smart Inventory. Complete Control.</h1>
+        <p class="text-base text-slate-600 leading-relaxed">
+          ZenoStock IMS is an enterprise inventory, multi-warehouse transfer, GST billing, and customer order operations platform engineered with Python FastAPI and PostgreSQL.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2">
+          <h2 class="font-bold text-base">Transactional Stock Accuracy</h2>
+          <p class="text-sm text-slate-600">Every purchase receipt, sales dispatch, damage write-off, and inter-warehouse transfer uses atomic database row locking to prevent negative stock and preserve a full movement ledger.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2">
+          <h2 class="font-bold text-base">Built for Operations &amp; Compliance</h2>
+          <p class="text-sm text-slate-600">Role-based access spans Super Admin, Business Owner, Admin, Manager, Staff, Auditor, and isolated Customer portals with HSN/CGST/SGST tax invoices and audit-ready Excel/PDF exports.</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2 text-sm text-slate-600">
+        <h2 class="font-bold text-base text-slate-900">Contact &amp; Inquiries</h2>
+        <p>Sales &amp; Enterprise Onboarding: <strong>ops@zenostock.example.com</strong></p>
+        <p>Support Desk: Sign in and open <a href="/support" class="text-indigo-600 underline">Help &amp; Support</a> to log a tracked support ticket.</p>
+      </div>
+
+    {% elif page_key == 'security' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-emerald-700">Security Architecture</span>
+        <h1 class="text-4xl font-extrabold tracking-tight">Engineered for Data Isolation &amp; Account Integrity</h1>
+        <p class="text-base text-slate-600 leading-relaxed">
+          We align ZenoStock's authentication, session handling, and transaction controls with OWASP web application security practices. We intentionally avoid advertising third-party certifications that have not been independently audited.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+        {% for h, d in [
+          ('Argon2id Password Hashing', 'All passwords are hashed using Argon2id with automatic parameter rehashing on sign-in.'),
+          ('RFC-6238 Two-Factor Auth (2FA)', 'Optional TOTP authenticator protection available to every user inside Administration > Security.'),
+          ('Brute-Force Account Lockout', 'Repeated failed sign-in attempts automatically lock the account for 15 minutes and log a security audit event.'),
+          ('CSRF & Signed HttpOnly Sessions', 'All mutating API routes enforce session-bound X-CSRF-Token validation alongside HttpOnly cookies.'),
+          ('Multi-Tenant Organization Scoping', 'Business accounts operate within isolated Organization scopes for products, warehouses, and support tickets.'),
+          ('Immutable Audit Trail', 'Authentication events, failed access attempts, 2FA toggles, stock movements, and backup operations are persisted in audit_logs.')
+        ] %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-1.5">
+          <h2 class="font-bold text-slate-900">{{ h }}</h2>
+          <p class="text-slate-600 text-xs leading-relaxed">{{ d }}</p>
+        </div>
+        {% endfor %}
+      </div>
+
+    {% elif page_key == 'help' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">Help Center</span>
+        <h1 class="text-4xl font-extrabold tracking-tight">Getting Started with ZenoStock IMS</h1>
+        <p class="text-base text-slate-600">Quick reference for warehouse operators, administrators, auditors, and portal customers.</p>
+      </div>
+      <div class="space-y-4 text-sm">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2">
+          <h2 class="font-bold text-base">1. Setting Up Warehouses &amp; Inventory</h2>
+          <p class="text-slate-600">Navigate to <strong>Warehouses</strong> to register locations and assign warehouse managers. Use <strong>Inventory Catalog &rarr; Import Excel/CSV</strong> to bulk-upload SKUs with automatic duplicate detection and downloadable validation error reports.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2">
+          <h2 class="font-bold text-base">2. QR Code Labels &amp; Mobile Lookups</h2>
+          <p class="text-slate-600">Print SKU QR tags from <strong>Inventory Catalog &rarr; QR Labels</strong>. Each label encodes <code>ZENO:&lt;SKU&gt;</code> for fast stock checks inside <strong>Warehouses &rarr; QR Lookup</strong>.</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-2">
+          <h2 class="font-bold text-base">3. Need Direct Assistance?</h2>
+          <p class="text-slate-600">Signed-in users can submit and track support tickets directly under <a href="/support" class="text-indigo-600 font-semibold underline">/support</a>.</p>
+        </div>
+      </div>
+
+    {% elif page_key == 'privacy' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-slate-500">Legal</span>
+        <h1 class="text-3xl font-extrabold tracking-tight">Privacy &amp; Cookie Disclosure</h1>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-sm text-slate-600 leading-relaxed">
+          <p><strong>Data Collected:</strong> ZenoStock IMS stores only the account, inventory, supplier, warehouse, order, and audit log records required to operate your organization workspace.</p>
+          <p><strong>Essential Cookies Only:</strong> ZenoStock sets a strictly necessary signed <code>HttpOnly</code> session cookie (<code>ims_session</code>) for authentication and CSRF protection. No third-party advertising trackers are used.</p>
+          <p><strong>Password &amp; Backup Protection:</strong> Password hashes are excluded from JSON backup exports, and administrative actions are logged for tenant accountability.</p>
+        </div>
+      </div>
+
+    {% else %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-slate-500">Legal</span>
+        <h1 class="text-3xl font-extrabold tracking-tight">Terms &amp; Conditions</h1>
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-sm text-slate-600 leading-relaxed">
+          <p><strong>Authorized Use:</strong> Access to ZenoStock IMS workspaces, APIs, and tenant data is restricted to authorized users within their assigned organization and RBAC role.</p>
+          <p><strong>Subscription Plans &amp; Limits:</strong> Trial and commercial tiers enforce configured user and SKU limits. Administrators may suspend or reactivate tenant workspaces as required.</p>
+          <p><strong>Operational Responsibility:</strong> Businesses are responsible for verifying GST rates, HSN codes, and physical stock counts before exporting statutory invoices or financial reports.</p>
+        </div>
+      </div>
+    {% endif %}
+  </main>
+
+  <footer class="bg-[#0B0F19] text-slate-400 py-8 text-xs">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+      <span>ZenoStock IMS &middot; Smart Inventory. Complete Control.</span>
+      <div class="flex flex-wrap gap-5">
+        <a href="/about" class="hover:text-white">About</a>
+        <a href="/security" class="hover:text-white">Security</a>
+        <a href="/help" class="hover:text-white">Help Center</a>
+        <a href="/privacy" class="hover:text-white">Privacy &amp; Cookies</a>
+        <a href="/terms" class="hover:text-white">Terms</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

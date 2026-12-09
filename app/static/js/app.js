@@ -45,8 +45,9 @@
 
   window.apiRequest = async function (url, options = {}) {
     const method = (options.method || "GET").toUpperCase();
+    const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
     const headers = Object.assign(
-      { "Content-Type": "application/json" },
+      isFormData ? {} : { "Content-Type": "application/json" },
       options.headers || {}
     );
     if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
@@ -56,7 +57,7 @@
     const res = await fetch(url, {
       method,
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.body === undefined ? undefined : (isFormData ? options.body : JSON.stringify(options.body)),
       credentials: "same-origin",
     });
 

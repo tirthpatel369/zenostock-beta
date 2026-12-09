@@ -4,21 +4,21 @@ from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_optional_user
+from app.api.deps import get_optional_user, get_tenant_org_id
 from app.core.config import get_settings
 from app.db.session import get_db
 from app.models.order import PurchaseOrder, PurchaseOrderStatus, SalesOrder, SalesOrderItem, SalesOrderStatus
 from app.models.product import MovementType, StockMovement
-from app.models.user import User, UserRole
-from sqlalchemy.orm import Session, joinedload
+from app.models.user import MANAGER_AND_ABOVE_ROLES, PRIVILEGED_ADMIN_ROLES, User, UserRole
 from app.services import (
     auth_service,
+    enterprise_service,
     inventory_service,
     order_service,
     reporting_service,
@@ -60,7 +60,11 @@ def _base_context(
     currency_code = settings_map.get("default_currency", "INR").upper()
     currency_symbol = CURRENCY_SYMBOLS.get(currency_code, "₹")
     low_stock_enabled = settings_map.get("low_stock_notifications", "enabled").lower() != "disabled"
-    low_stock_items = inventory_service.list_low_stock_products(db) if low_stock_enabled else []
+    low_stock_items = (
+        inventory_service.list_low_stock_products(db, organization_id=get_tenant_org_id(user))
+        if low_stock_enabled
+        else []
+    )
 
     return {
         "request": request,
@@ -72,8 +76,9 @@ def _base_context(
         "csrf_token": csrf_token or "",
         "active_page": active_page,
         "breadcrumbs": breadcrumbs,
-        "is_admin": user.role == UserRole.ADMIN,
-        "is_manager_or_admin": user.role in (UserRole.ADMIN, UserRole.MANAGER),
+        "is_admin": user.role in PRIVILEGED_ADMIN_ROLES,
+        "is_manager_or_admin": user.role in MANAGER_AND_ABOVE_ROLES,
+        "is_auditor": user.role == UserRole.AUDITOR,
         "is_customer": user.role == UserRole.CUSTOMER,
         "currency_code": currency_code,
         "currency_symbol": currency_symbol,
@@ -89,10 +94,13 @@ def landing_page(
     db: Session = Depends(get_db),
     auth: tuple[User | None, str | None] = Depends(get_optional_user),
 ):
-    """Public Zoho + Odoo inspired home/landing page."""
+    """Public Apple-inspired landing page."""
     user, _ = auth
     products = inventory_service.list_products(db, include_inactive=False)
     analytics = reporting_service.get_dashboard_analytics(db, timeframe="6M")
+    settings_map = system_service.get_settings_map(db)
+    currency_code = settings_map.get("default_currency", "INR").upper()
+    currency_symbol = CURRENCY_SYMBOLS.get(currency_code, "₹")
     return templates.TemplateResponse(
         request=request,
         name="landing.html",
@@ -103,6 +111,7 @@ def landing_page(
             "total_skus": len(products),
             "low_stock_count": analytics.low_stock_count,
             "total_retail": analytics.total_retail_value,
+            "currency_symbol": currency_symbol,
             "preview_products": products[:4],
         },
     )
@@ -525,14 +534,20 @@ def reports_page(
         days=days,
         actor=user,
     )
-    all_active = inventory_service.list_products(db, include_inactive=False)
-    categories = inventory_service.list_categories(db)
+    enterprise_data = reporting_service.build_enterprise_analytics_suite(
+        db,
+        organization_id=get_tenant_org_id(user),
+        days=days,
+    )
+    all_active = inventory_service.list_products(db, include_inactive=False, organization_id=get_tenant_org_id(user))
+    categories = inventory_service.list_categories(db, organization_id=get_tenant_org_id(user))
     sub_categories = sorted({p.sub_category for p in all_active})
     warehouses = sorted({p.warehouse_bin for p in all_active})
     ctx = _base_context(request, db, user, csrf, "reports", [("Reports & Export Studio", None)])
     ctx.update(
         {
             "report": dataset,
+            "enterprise": enterprise_data,
             "categories": categories,
             "sub_categories": sub_categories,
             "warehouses": warehouses,
@@ -543,6 +558,78 @@ def reports_page(
         }
     )
     return templates.TemplateResponse(request=request, name="reports.html", context=ctx)
+
+
+@router.get("/warehouses", response_class=HTMLResponse)
+def warehouses_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    org_id = get_tenant_org_id(user)
+    whs = enterprise_service.list_warehouses(db, organization_id=org_id)
+    stocks = enterprise_service.list_warehouse_stocks(db, organization_id=org_id)
+    transfers = enterprise_service.list_transfers(db, organization_id=org_id)
+    prods = inventory_service.list_products(db, include_inactive=False, organization_id=org_id)
+    managers = [u for u in auth_service.list_users(db, organization_id=org_id) if u.role in MANAGER_AND_ABOVE_ROLES]
+    ctx = _base_context(request, db, user, csrf, "warehouses", [("Multi-Warehouse & Transfers", None)])
+    ctx.update(
+        {
+            "warehouses": whs,
+            "warehouse_stocks": stocks,
+            "transfers": transfers,
+            "products": prods,
+            "managers": managers,
+            "products_json": [{"id": p.id, "sku": p.sku, "name": p.name, "current_stock": p.current_stock} for p in prods],
+            "allocs_json": [
+                {
+                    "warehouse_code": ws.warehouse.code,
+                    "sku": ws.product.sku,
+                    "bin_location": ws.bin_location,
+                    "quantity": ws.quantity,
+                }
+                for ws in stocks
+            ],
+        }
+    )
+    return templates.TemplateResponse(request=request, name="warehouses.html", context=ctx)
+
+
+@router.get("/inventory/labels", response_class=HTMLResponse)
+def inventory_labels_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/login", status_code=302)
+    if user.role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=403, detail="Business workspace access required.")
+    prods = inventory_service.list_products(db, include_inactive=False, organization_id=get_tenant_org_id(user))
+    ctx = _base_context(request, db, user, csrf, "inventory", [("Inventory Catalog", "/inventory"), ("QR & Barcode Labels", None)])
+    ctx["products"] = prods
+    return templates.TemplateResponse(request=request, name="labels.html", context=ctx)
+
+
+@router.get("/support", response_class=HTMLResponse)
+def support_page(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth: tuple[User | None, str | None] = Depends(get_optional_user),
+):
+    user, csrf = auth
+    if user is None:
+        return RedirectResponse(url="/help", status_code=302)
+    tickets = enterprise_service.list_support_tickets(db, user)
+    ctx = _base_context(request, db, user, csrf, "support", [("Help Center & Support", None)])
+    ctx["tickets"] = tickets
+    return templates.TemplateResponse(request=request, name="support.html", context=ctx)
 
 
 @router.get("/brochure", response_class=HTMLResponse)
@@ -586,12 +673,14 @@ def admin_page(
         return RedirectResponse(url="/login", status_code=302)
     if user.role == UserRole.CUSTOMER:
         raise HTTPException(status_code=403, detail="Business workspace access required.")
-    if user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Administrator access required.")
-    users = auth_service.list_users(db)
+    if user.role not in (*PRIVILEGED_ADMIN_ROLES, UserRole.AUDITOR):
+        raise HTTPException(status_code=403, detail="Administrator or Auditor access required.")
+    org_id = get_tenant_org_id(user)
+    users = auth_service.list_users(db, organization_id=org_id)
     settings_rows = system_service.list_settings(db)
     settings_map = {s.key: s.value for s in settings_rows}
     audit_logs = system_service.list_audit_logs(db, limit=250)
+    org_overview = enterprise_service.get_organization_overview(db, org_id)
     ctx = _base_context(request, db, user, csrf, "admin", [("System", None), ("Administration", None)])
     ctx.update(
         {
@@ -600,6 +689,69 @@ def admin_page(
             "settings_rows": settings_rows,
             "settings_map": settings_map,
             "audit_logs": audit_logs,
+            "org": org_overview,
         }
     )
     return templates.TemplateResponse(request=request, name="admin.html", context=ctx)
+
+
+# ---------- Public Trust, Legal, Documentation & SEO Routes ----------
+
+@router.get("/about", response_class=HTMLResponse)
+def public_about(request: Request, auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    return templates.TemplateResponse(request=request, name="public_info.html", context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "about"})
+
+
+@router.get("/security", response_class=HTMLResponse)
+def public_security(request: Request, auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    return templates.TemplateResponse(request=request, name="public_info.html", context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "security"})
+
+
+@router.get("/help", response_class=HTMLResponse)
+def public_help(request: Request, auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    return templates.TemplateResponse(request=request, name="public_info.html", context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "help"})
+
+
+@router.get("/privacy", response_class=HTMLResponse)
+def public_privacy(request: Request, auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    return templates.TemplateResponse(request=request, name="public_info.html", context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "privacy"})
+
+
+@router.get("/terms", response_class=HTMLResponse)
+def public_terms(request: Request, auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    return templates.TemplateResponse(request=request, name="public_info.html", context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "terms"})
+
+
+@router.get("/robots.txt", response_class=PlainTextResponse)
+def robots_txt(request: Request) -> str:
+    base_url = str(request.base_url).rstrip("/")
+    return (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /dashboard\n"
+        "Disallow: /inventory\n"
+        "Disallow: /warehouses\n"
+        "Disallow: /movements\n"
+        "Disallow: /suppliers\n"
+        "Disallow: /orders\n"
+        "Disallow: /reports\n"
+        "Disallow: /admin\n"
+        "Disallow: /portal\n"
+        "Disallow: /support\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {base_url}/sitemap.xml\n"
+    )
+
+
+@router.get("/sitemap.xml")
+def sitemap_xml(request: Request) -> Response:
+    base_url = str(request.base_url).rstrip("/")
+    public_paths = ["/", "/about", "/security", "/help", "/brochure", "/privacy", "/terms", "/login", "/register"]
+    urls = "\n".join(f"  <url><loc>{base_url}{p}</loc></url>" for p in public_paths)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
+    return Response(content=xml, media_type="application/xml")

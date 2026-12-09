@@ -16,6 +16,7 @@ from app.core.logging_config import configure_logging, get_logger
 from app.core.security import hash_password
 from app.db.base import Base, utc_now
 from app.db.session import get_engine, get_session_factory
+from app.models.enterprise import Organization, Warehouse, WarehouseStock
 from app.models.order import (
     PurchaseOrder,
     PurchaseOrderItem,
@@ -33,13 +34,30 @@ logger = get_logger(__name__)
 
 
 def seed_database(db: Session) -> dict[str, int]:
-    """Populate initial demo users, suppliers, products, and sample orders if absent."""
-    created_counts = {"users": 0, "suppliers": 0, "products": 0, "orders": 0}
+    """Populate initial demo organization, users, warehouses, suppliers, products, and sample orders if absent."""
+    created_counts = {"users": 0, "suppliers": 0, "products": 0, "orders": 0, "warehouses": 0}
+
+    default_org = db.scalar(select(Organization).where(Organization.slug == "zenostock-enterprise"))
+    if default_org is None:
+        default_org = Organization(
+            name="ZenoStock Logistics Pvt. Ltd.",
+            slug="zenostock-enterprise",
+            plan_tier="Enterprise",
+            subscription_status="Active",
+            max_users=50,
+            max_skus=5000,
+            gstin="24AABCU9603R1ZM",
+            state_code="24",
+            contact_email="ops@zenostock.example.com",
+        )
+        db.add(default_org)
+        db.flush()
 
     demo_users = [
         ("admin", "admin@apexstock.example.com", "Elena Vance (Admin)", "AdminPass123!", UserRole.ADMIN),
         ("manager", "manager@apexstock.example.com", "Marcus Chen (Manager)", "ManagerPass123!", UserRole.MANAGER),
         ("staff", "staff@apexstock.example.com", "Jordan Taylor (Staff)", "StaffPass123!", UserRole.STAFF),
+        ("auditor", "auditor@zenostock.example.com", "Priya Mehta (Auditor)", "AuditorPass123!", UserRole.AUDITOR),
     ]
     users_by_name: dict[str, User] = {}
     for username, email, full_name, raw_pw, role in demo_users:
@@ -51,6 +69,7 @@ def seed_database(db: Session) -> dict[str, int]:
                 full_name=full_name,
                 password_hash=hash_password(raw_pw),
                 role=role,
+                organization_id=default_org.id,
                 is_active=True,
             )
             db.add(user)
@@ -58,6 +77,8 @@ def seed_database(db: Session) -> dict[str, int]:
             users_by_name[username] = user
             created_counts["users"] += 1
         else:
+            if existing.organization_id is None:
+                existing.organization_id = default_org.id
             users_by_name[username] = existing
 
     demo_suppliers = [
@@ -82,12 +103,14 @@ def seed_database(db: Session) -> dict[str, int]:
     for sup_data in demo_suppliers:
         existing = db.scalar(select(Supplier).where(Supplier.vendor_name == sup_data["vendor_name"]))
         if existing is None:
-            sup = Supplier(**sup_data, is_active=True)
+            sup = Supplier(**sup_data, organization_id=default_org.id, is_active=True)
             db.add(sup)
             db.flush()
             suppliers_by_name[sup.vendor_name] = sup
             created_counts["suppliers"] += 1
         else:
+            if existing.organization_id is None:
+                existing.organization_id = default_org.id
             suppliers_by_name[existing.vendor_name] = existing
 
     sup_apex = suppliers_by_name["Apex Electronics Supply"]
@@ -186,7 +209,7 @@ def seed_database(db: Session) -> dict[str, int]:
     for p_data in demo_products:
         existing = db.scalar(select(Product).where(Product.sku == p_data["sku"]))
         if existing is None:
-            product = Product(**p_data, is_active=True)
+            product = Product(**p_data, organization_id=default_org.id, is_active=True)
             db.add(product)
             db.flush()
             db.add(
@@ -206,7 +229,45 @@ def seed_database(db: Session) -> dict[str, int]:
             products_by_sku[product.sku] = product
             created_counts["products"] += 1
         else:
+            if existing.organization_id is None:
+                existing.organization_id = default_org.id
             products_by_sku[existing.sku] = existing
+
+    # Seed multi-warehouse hubs & stock distribution
+    wh_defs = [
+        ("WH-AMD", "Ahmedabad Central Hub", "Ahmedabad", "Plot 18, GIDC Sanand, Ahmedabad, Gujarat 382110"),
+        ("WH-SUR", "Surat Regional Hub", "Surat", "Bldg 4, Sachin Logistics Park, Surat, Gujarat 394230"),
+    ]
+    warehouses_by_code: dict[str, Warehouse] = {}
+    for code, name, city, addr in wh_defs:
+        wh = db.scalar(select(Warehouse).where(Warehouse.code == code))
+        if wh is None:
+            wh = Warehouse(
+                organization_id=default_org.id,
+                code=code,
+                name=name,
+                city=city,
+                address=addr,
+                manager_id=manager_user.id,
+                is_active=True,
+            )
+            db.add(wh)
+            db.flush()
+            created_counts["warehouses"] += 1
+        warehouses_by_code[code] = wh
+
+    for sku, prod in products_by_sku.items():
+        has_wh_stock = db.scalar(select(WarehouseStock.id).where(WarehouseStock.product_id == prod.id))
+        if has_wh_stock is None and prod.current_stock >= 0:
+            wh_code = "WH-SUR" if str(prod.warehouse_bin).startswith("WH-SUR") else "WH-AMD"
+            db.add(
+                WarehouseStock(
+                    warehouse_id=warehouses_by_code[wh_code].id,
+                    product_id=prod.id,
+                    quantity=prod.current_stock,
+                    bin_location=prod.warehouse_bin,
+                )
+            )
 
     po_count = db.scalar(select(func.count(PurchaseOrder.id))) or 0
     if po_count == 0:

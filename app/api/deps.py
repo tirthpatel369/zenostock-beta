@@ -17,6 +17,13 @@ from app.services.auth_service import record_audit_log
 logger = get_logger(__name__)
 
 
+def get_tenant_org_id(user: User) -> int | None:
+    """Return the active tenant organization_id for isolation (None for Super Admin)."""
+    if user.role == UserRole.SUPER_ADMIN:
+        return None
+    return user.organization_id
+
+
 def get_client_ip(request: Request) -> str | None:
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
@@ -90,13 +97,20 @@ def verify_csrf(
 
 
 def require_roles(*allowed_roles: UserRole, check_csrf: bool = True) -> Callable[..., User]:
-    """Dependency factory enforcing RBAC roles and logging unauthorized attempts."""
+    """Dependency factory enforcing RBAC roles, tenant suspension check, and logging unauthorized attempts."""
 
     def _dependency(
         request: Request,
         db: Session = Depends(get_db),
         current_user: User = Depends(verify_csrf if check_csrf else get_current_user),
     ) -> User:
+        if (
+            current_user.role != UserRole.SUPER_ADMIN
+            and current_user.organization is not None
+            and current_user.organization.subscription_status == "Suspended"
+        ):
+            raise AuthorizationError("Organization workspace is suspended. Contact an administrator.")
+
         if current_user.role not in allowed_roles:
             ip = get_client_ip(request)
             allowed_str = ", ".join(r.value for r in allowed_roles)
@@ -124,6 +138,38 @@ def require_roles(*allowed_roles: UserRole, check_csrf: bool = True) -> Callable
             raise AuthorizationError(
                 f"Access denied. Required role: {allowed_str}."
             )
+        return current_user
+
+    return _dependency
+
+
+def require_permission(permission_key: str, *, check_csrf: bool = True) -> Callable[..., User]:
+    """Dependency factory enforcing granular per-user capability permissions."""
+
+    def _dependency(
+        request: Request,
+        db: Session = Depends(get_db),
+        current_user: User = Depends(verify_csrf if check_csrf else get_current_user),
+    ) -> User:
+        if (
+            current_user.role != UserRole.SUPER_ADMIN
+            and current_user.organization is not None
+            and current_user.organization.subscription_status == "Suspended"
+        ):
+            raise AuthorizationError("Organization workspace is suspended. Contact an administrator.")
+
+        if not current_user.permissions.get(permission_key, False):
+            ip = get_client_ip(request)
+            record_audit_log(
+                db,
+                action="PERMISSION_DENIED",
+                resource_type="rbac",
+                details=f"Missing permission '{permission_key}' on {request.method} {request.url.path}",
+                user=current_user,
+                ip_address=ip,
+            )
+            db.commit()
+            raise AuthorizationError(f"Permission '{permission_key}' is required for this action.")
         return current_user
 
     return _dependency

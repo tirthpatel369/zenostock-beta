@@ -10,7 +10,7 @@ from app.core.exceptions import InsufficientStockError, NotFoundError
 from app.db.session import get_db
 from app.models.order import PurchaseOrder, PurchaseOrderStatus, SalesOrder, SalesOrderItem, SalesOrderStatus
 from app.models.product import Product
-from app.models.user import User, UserRole
+from app.models.user import INTERNAL_READ_ROLES, MANAGER_AND_ABOVE_ROLES, OPERATIONAL_ROLES, User, UserRole
 from app.schemas.order import (
     PurchaseOrderCreate,
     PurchaseOrderOut,
@@ -40,7 +40,7 @@ class PortalOrderCreate(BaseModel):
 def list_purchase_orders(
     status_filter: PurchaseOrderStatus | None = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    _user: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF, check_csrf=False)),
+    _user: User = Depends(require_roles(*INTERNAL_READ_ROLES, check_csrf=False)),
 ) -> list[PurchaseOrder]:
     return order_service.list_purchase_orders(db, status=status_filter)
 
@@ -50,7 +50,7 @@ def create_purchase_order(
     payload: PurchaseOrderCreate,
     request: Request,
     db: Session = Depends(get_db),
-    actor: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)),
+    actor: User = Depends(require_roles(*OPERATIONAL_ROLES)),
 ) -> PurchaseOrder:
     return order_service.create_purchase_order(db, payload, actor=actor, ip_address=get_client_ip(request))
 
@@ -61,7 +61,7 @@ def update_purchase_order_status(
     payload: PurchaseOrderStatusUpdate,
     request: Request,
     db: Session = Depends(get_db),
-    actor: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER)),
+    actor: User = Depends(require_roles(*MANAGER_AND_ABOVE_ROLES)),
 ) -> PurchaseOrder:
     return order_service.transition_purchase_order(
         db, po_id, payload, actor=actor, ip_address=get_client_ip(request)
@@ -72,7 +72,7 @@ def update_purchase_order_status(
 def list_sales_orders(
     status_filter: SalesOrderStatus | None = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    _user: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF, check_csrf=False)),
+    _user: User = Depends(require_roles(*INTERNAL_READ_ROLES, check_csrf=False)),
 ) -> list[SalesOrder]:
     return order_service.list_sales_orders(db, status=status_filter)
 
@@ -82,7 +82,7 @@ def create_sales_order(
     payload: SalesOrderCreate,
     request: Request,
     db: Session = Depends(get_db),
-    actor: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)),
+    actor: User = Depends(require_roles(*OPERATIONAL_ROLES)),
 ) -> SalesOrder:
     return order_service.create_sales_order(db, payload, actor=actor, ip_address=get_client_ip(request))
 
@@ -93,7 +93,7 @@ def update_sales_order_status(
     payload: SalesOrderStatusUpdate,
     request: Request,
     db: Session = Depends(get_db),
-    actor: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER)),
+    actor: User = Depends(require_roles(*MANAGER_AND_ABOVE_ROLES)),
 ) -> SalesOrder:
     return order_service.transition_sales_order(
         db, so_id, payload, actor=actor, ip_address=get_client_ip(request)

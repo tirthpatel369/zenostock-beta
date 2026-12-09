@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Help Center &amp; Support — {{ app_name }}{% endblock %}
+{% block page_title %}Help Center, Guided Onboarding &amp; Support{% endblock %}
+{% block page_subtitle %}Operational documentation, interactive onboarding checklist, and live support desk{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <!-- Left: Onboarding Checklist & Documentation (7 cols) -->
+  <div class="lg:col-span-7 space-y-6">
+    <!-- Interactive Onboarding Checklist -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 dark:text-white">Guided Enterprise Onboarding Checklist</h2>
+          <p class="text-xs text-slate-500">Recommended setup sequence for warehouse teams</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[11px] font-semibold">4 Quick Steps</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <a href="/warehouses" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition block space-y-1">
+          <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <i data-lucide="warehouse" class="w-4 h-4 text-indigo-500"></i>
+            <span>1. Configure Warehouses</span>
+          </div>
+          <p class="text-slate-500">Create hubs (`WH-AMD`, `WH-SUR`), assign managers, and set bin locations.</p>
+        </a>
+        <a href="/inventory" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition block space-y-1">
+          <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <i data-lucide="upload" class="w-4 h-4 text-emerald-500"></i>
+            <span>2. Import Excel / CSV SKUs</span>
+          </div>
+          <p class="text-slate-500">Bulk upload products with duplicate SKU checks and download QR labels.</p>
+        </a>
+        <a href="/orders" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition block space-y-1">
+          <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <i data-lucide="receipt" class="w-4 h-4 text-rose-500"></i>
+            <span>3. Process POs &amp; GST Bills</span>
+          </div>
+          <p class="text-slate-500">Receive stock into inventory and print compliant CGST/SGST tax invoices.</p>
+        </a>
+        <a href="/admin" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition block space-y-1">
+          <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-amber-500"></i>
+            <span>4. Enable 2FA &amp; Backups</span>
+          </div>
+          <p class="text-slate-500">Turn on authenticator 2FA, set role permissions, and verify JSON backups.</p>
+        </a>
+      </div>
+    </div>
+
+    <!-- Searchable Documentation -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-sm font-bold text-slate-900 dark:text-white">System Documentation &amp; Role Guide</h2>
+        <input id="doc-search" type="text" oninput="filterDocs()" placeholder="Search topics..."
+          class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs w-44" />
+      </div>
+      <div class="space-y-3 text-xs">
+        {% for title, desc in [
+          ('Role Hierarchy & Permissions', 'Super Admin, Business Owner, and Admin manage users, permissions, settings, and backups. Managers oversee inventory, suppliers, POs, SOs, and warehouse transfers. Staff issue/return stock and create drafts. Auditors have strictly read-only audit & report access. Customers use the isolated Buyer Portal.'),
+          ('QR Code & Mobile Scanning', 'Print SKU QR tags from Inventory > QR Labels. Each QR tag encodes ZENO:<SKU>. Scanning or typing it in Warehouses > QR Lookup displays real-time warehouse-by-warehouse stock availability.'),
+          ('Excel / CSV Bulk Import Validation', 'Download the .xlsx template inside Inventory > Import Excel/CSV. Every row checks HSN/GST, non-negative prices, and duplicate SKUs before saving. Any failing rows can be exported immediately as an Error Report CSV.'),
+          ('Account Lockout & Two-Factor Auth (2FA)', 'Accounts automatically lock for 15 minutes after 5 consecutive failed logins. Administrators can unlock users in Administration > Edit User. RFC-6238 TOTP 2FA can be enabled under Administration > Account 2FA.')
+        ] %}
+        <div class="doc-item p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800" data-text="{{ (title ~ ' ' ~ desc)|lower }}">
+          <div class="font-bold text-slate-900 dark:text-white mb-1">{{ title }}</div>
+          <p class="text-slate-600 dark:text-slate-400 leading-relaxed">{{ desc }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Submit & Track Support Requests (5 cols) -->
+  <div class="lg:col-span-5 space-y-6">
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+      <h2 class="text-sm font-bold text-slate-900 dark:text-white">Submit a Support Request</h2>
+      <form id="ticket-form" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">Subject *</label>
+          <input id="t-subject" type="text" required minlength="3" placeholder="e.g. Need GST state code adjustment for Surat hub"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold mb-1">Category</label>
+            <select id="t-cat" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+              <option>Technical</option>
+              <option>Inventory &amp; Warehouses</option>
+              <option>Security &amp; RBAC</option>
+              <option>Billing &amp; Plan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Priority</label>
+            <select id="t-priority" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+              <option>Low</option>
+              <option selected>Normal</option>
+              <option>High</option>
+              <option>Critical</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Details *</label>
+          <textarea id="t-msg" rows="3" required minlength="5" placeholder="Describe the issue or request clearly..."
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></textarea>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Create Support Ticket</button>
+      </form>
+    </div>
+
+    <!-- Ticket History -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="text-sm font-bold text-slate-900 dark:text-white">Recent Support Tickets</h2>
+      </div>
+      <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+        {% for t in tickets %}
+        <div class="p-4 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono font-bold text-slate-900 dark:text-white">{{ t.ticket_number }}</span>
+            {{ badge(t.status, 'success' if t.status == 'Resolved' else 'warning') }}
+          </div>
+          <div class="font-semibold text-slate-800 dark:text-slate-200">{{ t.subject }}</div>
+          <p class="text-slate-500">{{ t.message }}</p>
+          {% if is_manager_or_admin and t.status != 'Resolved' %}
+          <button type="button" onclick="resolveTicket({{ t.id }})" class="mt-1 px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold">Mark Resolved</button>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="p-6 text-center text-slate-400">No support tickets submitted yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function filterDocs() {
+    const q = (document.getElementById("doc-search").value || "").trim().toLowerCase();
+    document.querySelectorAll(".doc-item").forEach(el => {
+      el.classList.toggle("hidden", !(!q || el.dataset.text.includes(q)));
+    });
+  }
+
+  document.getElementById("ticket-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest("/api/v1/support/tickets", {
+        method: "POST",
+        body: {
+          subject: document.getElementById("t-subject").value.trim(),
+          category: document.getElementById("t-cat").value,
+          priority: document.getElementById("t-priority").value,
+          message: document.getElementById("t-msg").value.trim(),
+        },
+      });
+      showToast("Support ticket created");
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
+  async function resolveTicket(id) {
+    try {
+      await apiRequest(`/api/v1/support/tickets/${id}`, {
+        method: "PATCH",
+        body: { status: "Resolved", resolution_note: "Resolved via Support Desk" },
+      });
+      showToast("Ticket marked resolved");
+      setTimeout(() => window.location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+</script>
+{% endblock %}

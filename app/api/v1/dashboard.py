@@ -6,11 +6,12 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_roles
+from app.api.deps import get_tenant_org_id, require_permission, require_roles
 from app.db.session import get_db
-from app.models.user import User, UserRole
+from app.models.user import INTERNAL_READ_ROLES, User
 from app.schemas.dashboard import DashboardAnalyticsOut
 from app.services.reporting_service import (
+    build_enterprise_analytics_suite,
     build_inventory_report_dataset,
     generate_styled_excel_workbook,
     get_dashboard_analytics,
@@ -23,7 +24,7 @@ router = APIRouter(tags=["Dashboard & Reports"])
 def dashboard_analytics(
     timeframe: Literal["30D", "6M", "1Y"] = Query(default="6M"),
     db: Session = Depends(get_db),
-    _user: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF, check_csrf=False)),
+    _user: User = Depends(require_roles(*INTERNAL_READ_ROLES, check_csrf=False)),
 ) -> DashboardAnalyticsOut:
     return get_dashboard_analytics(db, timeframe=timeframe)
 
@@ -35,7 +36,7 @@ def reports_export_data(
     warehouse: str | None = Query(default=None),
     days: int = Query(default=30, ge=1, le=365),
     db: Session = Depends(get_db),
-    actor: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF, check_csrf=False)),
+    actor: User = Depends(require_permission("export_data", check_csrf=False)),
 ) -> dict:
     """Return structured granular inventory & category/type breakdown data for PDF/client reporting."""
     return build_inventory_report_dataset(
@@ -55,7 +56,7 @@ def export_excel_report(
     warehouse: str | None = Query(default=None),
     days: int = Query(default=30, ge=1, le=365),
     db: Session = Depends(get_db),
-    actor: User = Depends(require_roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF, check_csrf=False)),
+    actor: User = Depends(require_permission("export_data", check_csrf=False)),
 ) -> Response:
     """Download a multi-tab styled .xlsx workbook with SUMIFS, bar chart, frozen headers, and color status fills."""
     dataset = build_inventory_report_dataset(
@@ -72,4 +73,22 @@ def export_excel_report(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="zenostock-inventory-report-{stamp}.xlsx"'},
+    )
+
+
+@router.get("/reports/enterprise")
+def enterprise_reports(
+    days: int = Query(default=30, ge=1, le=365),
+    employee_id: int | None = Query(default=None, gt=0),
+    product_id: int | None = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permission("export_data", check_csrf=False)),
+) -> dict:
+    """Return real database-backed damage loss, supplier SLA, employee activity, and turnover predictions."""
+    return build_enterprise_analytics_suite(
+        db,
+        organization_id=get_tenant_org_id(actor),
+        days=days,
+        employee_id=employee_id,
+        product_id=product_id,
     )

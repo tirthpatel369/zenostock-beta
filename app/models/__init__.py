@@ -1,5 +1,12 @@
 """Export all ORM models so Alembic autogenerate and metadata.create_all discover them."""
 
+from app.models.enterprise import (
+    Organization,
+    StockTransfer,
+    SupportTicket,
+    Warehouse,
+    WarehouseStock,
+)
 from app.models.order import (
     PurchaseOrder,
     PurchaseOrderItem,
@@ -16,6 +23,7 @@ from app.models.user import AuditLog, User, UserRole
 __all__ = [
     "AuditLog",
     "MovementType",
+    "Organization",
     "Product",
     "PurchaseOrder",
     "PurchaseOrderItem",
@@ -24,8 +32,12 @@ __all__ = [
     "SalesOrderItem",
     "SalesOrderStatus",
     "StockMovement",
+    "StockTransfer",
     "Supplier",
+    "SupportTicket",
     "SystemSetting",
     "User",
     "UserRole",
+    "Warehouse",
+    "WarehouseStock",
 ]

@@ -5,12 +5,22 @@
 {% block page_subtitle %}Segmented stock controls, warehouse bins, HSN/GST metadata, and slide-over adjustment drawer{% endblock %}
 
 {% block header_actions %}
-{% if is_manager_or_admin %}
-<button type="button" onclick="openProductModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-all duration-200">
-  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-  <span>Add Product</span>
-</button>
-{% endif %}
+<div class="flex flex-wrap items-center gap-2">
+  <a href="/inventory/labels" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+    <i data-lucide="qr-code" class="w-3.5 h-3.5 text-indigo-500"></i>
+    <span>QR Labels</span>
+  </a>
+  {% if is_manager_or_admin %}
+  <button type="button" onclick="openModal('import-modal')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+    <i data-lucide="upload" class="w-3.5 h-3.5 text-emerald-500"></i>
+    <span>Import Excel/CSV</span>
+  </button>
+  <button type="button" onclick="openProductModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-all duration-200">
+    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+    <span>Add Product</span>
+  </button>
+  {% endif %}
+</div>
 {% endblock %}
 
 {% block content %}
@@ -424,6 +434,30 @@
     </div>
   </div>
 </div>
+<!-- Bulk Import Excel / CSV Modal -->
+<div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4">
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-bold text-slate-900 dark:text-white">Import Products (Excel / CSV)</h3>
+      <button type="button" onclick="closeModal('import-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+    </div>
+    <p class="text-xs text-slate-500 leading-relaxed">
+      Upload an <code class="font-mono">.xlsx</code> or <code class="font-mono">.csv</code> file (max 2 MB). Duplicate SKUs and invalid rows are flagged clearly without corrupting valid items.
+    </p>
+    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+      <span class="text-slate-600 dark:text-slate-300">Need the exact column format?</span>
+      <a href="/api/v1/products/import/template" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Download .xlsx Template</a>
+    </div>
+    <form id="import-form" class="space-y-3">
+      <input id="import-file" type="file" accept=".xlsx,.csv" required class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-semibold" />
+      <div id="import-summary" class="hidden p-3 rounded-xl border text-xs space-y-2"></div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="closeModal('import-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium">Close</button>
+        <button type="submit" id="import-submit-btn" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Validate &amp; Import</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -741,6 +775,62 @@
       showToast(err.message, "error");
     }
   });
+
+  let lastImportErrorCsv = "";
+  const importFormEl = document.getElementById("import-form");
+  if (importFormEl) {
+    importFormEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("import-file");
+      if (!fileInput.files || !fileInput.files[0]) return;
+      const fd = new FormData();
+      fd.append("file", fileInput.files[0]);
+      const btn = document.getElementById("import-submit-btn");
+      btn.disabled = true;
+      btn.textContent = "Importing...";
+      try {
+        const res = await apiRequest("/api/v1/products/import", { method: "POST", body: fd });
+        lastImportErrorCsv = res.error_csv || "";
+        const sumEl = document.getElementById("import-summary");
+        sumEl.classList.remove("hidden");
+        sumEl.className = res.error_count > 0
+          ? "p-3 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-500/10 text-xs space-y-2"
+          : "p-3 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10 text-xs space-y-2";
+        let html = `<div class="font-bold">Imported ${res.imported_count} product(s) &middot; ${res.error_count} error(s)</div>`;
+        if (res.errors && res.errors.length > 0) {
+          html += `<ul class="list-disc list-inside max-h-28 overflow-y-auto text-[11px] text-rose-700 dark:text-rose-300">`;
+          res.errors.slice(0, 10).forEach(er => {
+            html += `<li>Row ${er.row} (${imsEscape(er.sku)}): ${imsEscape(er.error)}</li>`;
+          });
+          html += `</ul>`;
+          html += `<button type="button" onclick="downloadImportErrorCsv()" class="px-2.5 py-1 rounded bg-rose-600 text-white text-[11px] font-semibold">Download Error Report CSV</button>`;
+        }
+        sumEl.innerHTML = html;
+        if (res.imported_count > 0) {
+          showToast(`Imported ${res.imported_count} products`);
+          if (res.error_count === 0) setTimeout(() => window.location.reload(), 650);
+        }
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Validate & Import";
+      }
+    });
+  }
+
+  function downloadImportErrorCsv() {
+    if (!lastImportErrorCsv) return;
+    const blob = new Blob([lastImportErrorCsv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "zenostock-import-errors.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   applyClientFilters();
   if ({{ open_modal | default('') | tojson }} === "new") {

@@ -602,3 +602,145 @@ def generate_styled_excel_workbook(dataset: dict[str, Any]) -> bytes:
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
+
+
+def build_enterprise_analytics_suite(
+    db: Session,
+    *,
+    organization_id: int | None = None,
+    days: int = 30,
+    employee_id: int | None = None,
+    product_id: int | None = None,
+) -> dict[str, Any]:
+    """Compute real database-backed enterprise analytics: damage loss, supplier SLA, staff activity, turnover & predictions."""
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+
+    prod_stmt = select(Product).where(Product.is_active.is_(True))
+    if organization_id is not None:
+        prod_stmt = prod_stmt.where(Product.organization_id == organization_id)
+    if product_id is not None:
+        prod_stmt = prod_stmt.where(Product.id == product_id)
+    products = list(db.scalars(prod_stmt).all())
+
+    mov_stmt = (
+        select(StockMovement)
+        .join(Product, StockMovement.product_id == Product.id)
+        .options(joinedload(StockMovement.product), joinedload(StockMovement.user))
+    )
+    if organization_id is not None:
+        mov_stmt = mov_stmt.where(Product.organization_id == organization_id)
+    if employee_id is not None:
+        mov_stmt = mov_stmt.where(StockMovement.user_id == employee_id)
+    if product_id is not None:
+        mov_stmt = mov_stmt.where(StockMovement.product_id == product_id)
+    movements = [m for m in db.scalars(mov_stmt).all() if _ensure_aware(m.created_at) >= since]
+
+    # 1. Damaged & Lost Stock Report
+    damage_by_sku: dict[str, dict[str, Any]] = {}
+    total_damaged_units = 0
+    total_damage_cost = Decimal("0.00")
+    for m in movements:
+        if m.movement_type == MovementType.DAMAGE and m.product:
+            units = abs(m.quantity_delta)
+            loss = Decimal(units) * m.product.cost_price
+            total_damaged_units += units
+            total_damage_cost += loss
+            bucket = damage_by_sku.setdefault(
+                m.product.sku,
+                {"sku": m.product.sku, "name": m.product.name, "units": 0, "cost_loss": Decimal("0.00")},
+            )
+            bucket["units"] += units
+            bucket["cost_loss"] += loss
+
+    damage_report = [
+        {"sku": v["sku"], "name": v["name"], "units": v["units"], "cost_loss": float(v["cost_loss"])}
+        for v in sorted(damage_by_sku.values(), key=lambda x: x["cost_loss"], reverse=True)
+    ]
+
+    # 2. Employee Activity Report (issues, returns, inbound)
+    staff_map: dict[str, dict[str, Any]] = {}
+    for m in movements:
+        uname = m.user.username if m.user else "system"
+        fname = m.user.full_name if m.user else "System Automation"
+        row = staff_map.setdefault(
+            uname,
+            {"username": uname, "full_name": fname, "moves": 0, "issued": 0, "returned": 0, "inbound": 0},
+        )
+        row["moves"] += 1
+        if m.movement_type == MovementType.OUTBOUND:
+            row["issued"] += abs(m.quantity_delta)
+        elif m.movement_type == MovementType.RETURN:
+            row["returned"] += abs(m.quantity_delta)
+        elif m.movement_type == MovementType.INBOUND:
+            row["inbound"] += abs(m.quantity_delta)
+
+    employee_activity = sorted(staff_map.values(), key=lambda x: x["moves"], reverse=True)
+
+    # 3. Supplier Performance Report
+    pos = list(
+        db.scalars(
+            select(PurchaseOrder).options(joinedload(PurchaseOrder.supplier))
+        ).all()
+    )
+    sup_perf: dict[str, dict[str, Any]] = {}
+    for po in pos:
+        if organization_id is not None and po.supplier and po.supplier.organization_id not in (None, organization_id):
+            continue
+        vname = po.supplier.vendor_name if po.supplier else f"Supplier #{po.supplier_id}"
+        entry = sup_perf.setdefault(
+            vname,
+            {"vendor_name": vname, "total_pos": 0, "received_pos": 0, "total_spend": Decimal("0.00")},
+        )
+        entry["total_pos"] += 1
+        if po.status == PurchaseOrderStatus.RECEIVED:
+            entry["received_pos"] += 1
+        entry["total_spend"] += po.total_amount
+
+    supplier_performance = [
+        {
+            "vendor_name": v["vendor_name"],
+            "total_pos": v["total_pos"],
+            "received_pos": v["received_pos"],
+            "completion_rate": round((v["received_pos"] / v["total_pos"]) * 100, 1) if v["total_pos"] else 0.0,
+            "total_spend": float(v["total_spend"]),
+        }
+        for v in sorted(sup_perf.values(), key=lambda x: x["total_spend"], reverse=True)
+    ]
+
+    # 4. Inventory Turnover & Low-Stock Predictions
+    outbound_by_pid: dict[int, int] = defaultdict(int)
+    for m in movements:
+        if m.movement_type == MovementType.OUTBOUND:
+            outbound_by_pid[m.product_id] += abs(m.quantity_delta)
+
+    turnover_predictions: list[dict[str, Any]] = []
+    for p in products:
+        out_qty = outbound_by_pid.get(p.id, 0)
+        daily_rate = out_qty / max(1, days)
+        days_of_cover = round(p.current_stock / daily_rate, 1) if daily_rate > 0 else None
+        annual_turnover = round((daily_rate * 365) / max(1, p.current_stock), 2) if p.current_stock > 0 else 0.0
+        turnover_predictions.append(
+            {
+                "sku": p.sku,
+                "name": p.name,
+                "current_stock": p.current_stock,
+                "reorder_point": p.reorder_point,
+                "outbound_in_window": out_qty,
+                "daily_burn": round(daily_rate, 2),
+                "days_of_cover": days_of_cover,
+                "annual_turnover": annual_turnover,
+            }
+        )
+    turnover_predictions.sort(key=lambda x: (x["days_of_cover"] if x["days_of_cover"] is not None else 99999))
+
+    current_inventory_cost = sum((p.cost_price * p.current_stock for p in products), Decimal("0.00"))
+    return {
+        "window_days": days,
+        "current_inventory_cost": float(current_inventory_cost),
+        "total_damaged_units": total_damaged_units,
+        "total_damage_cost": float(total_damage_cost),
+        "damage_report": damage_report,
+        "employee_activity": employee_activity,
+        "supplier_performance": supplier_performance,
+        "turnover_predictions": turnover_predictions,
+    }

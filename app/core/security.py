@@ -1,8 +1,14 @@
-"""Security primitives: Argon2id password hashing, signed sessions, and CSRF tokens."""
+"""Security primitives: Argon2id password hashing, signed sessions, CSRF, TOTP 2FA, and RBAC."""
 
+import base64
+import hashlib
 import hmac
+import json
 import secrets
+import struct
+import time
 from typing import Any
+from urllib.parse import quote
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
@@ -73,3 +79,114 @@ def verify_csrf_tokens(expected: str | None, provided: str | None) -> bool:
     if not expected or not provided:
         return False
     return hmac.compare_digest(expected, provided)
+
+
+# ---------- Pure-Python RFC-6238 TOTP Two-Factor Authentication ----------
+
+def generate_totp_secret() -> str:
+    """Generate a base32-encoded 160-bit secret compatible with authenticator apps."""
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def build_totp_uri(secret: str, account_name: str, issuer: str = "ZenoStock IMS") -> str:
+    label = quote(f"{issuer}:{account_name}")
+    iss = quote(issuer)
+    return f"otpauth://totp/{label}?secret={secret}&issuer={iss}&algorithm=SHA1&digits=6&period=30"
+
+
+def _totp_at_counter(secret: str, counter: int) -> str:
+    padded = secret.strip().upper().replace(" ", "")
+    missing_padding = len(padded) % 8
+    if missing_padding:
+        padded += "=" * (8 - missing_padding)
+    key = base64.b32decode(padded, casefold=True)
+    msg = struct.pack(">Q", counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code_int = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
+    return f"{code_int % 1_000_000:06d}"
+
+
+def current_totp_code(secret: str, timestamp: float | None = None) -> str:
+    """Compute the current 6-digit TOTP code for a base32 secret."""
+    ts = int(timestamp if timestamp is not None else time.time())
+    return _totp_at_counter(secret, ts // 30)
+
+
+def verify_totp_code(secret: str | None, code: str | None, window: int = 1) -> bool:
+    """Verify a 6-digit TOTP code within +/- `window` 30-second steps."""
+    if not secret or not code:
+        return False
+    cleaned = code.strip().replace(" ", "")
+    if not cleaned.isdigit() or len(cleaned) != 6:
+        return False
+    step = int(time.time()) // 30
+    for offset in range(-window, window + 1):
+        try:
+            expected = _totp_at_counter(secret, step + offset)
+        except Exception:
+            return False
+        if hmac.compare_digest(expected, cleaned):
+            return True
+    return False
+
+
+# ---------- Granular Role & User Permission Matrix ----------
+
+PERMISSION_KEYS: tuple[str, ...] = (
+    "view_inventory",
+    "add_inventory",
+    "edit_inventory",
+    "delete_inventory",
+    "issue_stock",
+    "return_stock",
+    "export_data",
+    "manage_warehouses",
+    "manage_users",
+)
+
+DEFAULT_ROLE_PERMISSIONS: dict[str, dict[str, bool]] = {
+    "Super Admin": {k: True for k in PERMISSION_KEYS},
+    "Business Owner": {k: True for k in PERMISSION_KEYS},
+    "Admin": {k: True for k in PERMISSION_KEYS},
+    "Manager": {k: (k != "manage_users") for k in PERMISSION_KEYS},
+    "Staff": {
+        "view_inventory": True,
+        "add_inventory": False,
+        "edit_inventory": False,
+        "delete_inventory": False,
+        "issue_stock": True,
+        "return_stock": True,
+        "export_data": True,
+        "manage_warehouses": False,
+        "manage_users": False,
+    },
+    "Auditor": {
+        "view_inventory": True,
+        "add_inventory": False,
+        "edit_inventory": False,
+        "delete_inventory": False,
+        "issue_stock": False,
+        "return_stock": False,
+        "export_data": True,
+        "manage_warehouses": False,
+        "manage_users": False,
+    },
+    "Customer": {k: False for k in PERMISSION_KEYS},
+}
+
+
+def resolve_user_permissions(role_value: str, permissions_json: str | None = None) -> dict[str, bool]:
+    base = dict(DEFAULT_ROLE_PERMISSIONS.get(role_value, DEFAULT_ROLE_PERMISSIONS["Staff"]))
+    if role_value == "Customer":
+        return base
+    if permissions_json:
+        try:
+            overrides = json.loads(permissions_json)
+            if isinstance(overrides, dict):
+                for key in PERMISSION_KEYS:
+                    if isinstance(overrides.get(key), bool):
+                        base[key] = overrides[key]
+        except ValueError:
+            pass
+    return base

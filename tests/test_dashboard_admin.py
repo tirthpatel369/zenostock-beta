@@ -74,7 +74,7 @@ def test_admin_settings_currency_rendering_audit_logs_and_backup(client: TestCli
     assert bak_res.status_code == 200
     assert "application/json" in bak_res.headers["content-type"]
     bak_json = bak_res.json()
-    assert bak_json["counts"]["users"] == 3
+    assert bak_json["counts"]["users"] == 4
     assert bak_json["counts"]["suppliers"] == 2
     assert bak_json["counts"]["products"] == 5
     for user in bak_json["data"]["users"]:

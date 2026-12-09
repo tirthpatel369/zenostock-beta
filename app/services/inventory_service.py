@@ -2,7 +2,7 @@
 
 import re
 import secrets
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,10 +13,11 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.core.logging_config import get_logger
+from app.models.enterprise import Organization
 from app.models.order import PurchaseOrderItem, SalesOrderItem
 from app.models.product import MovementType, Product, StockMovement
 from app.models.supplier import Supplier
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.product import ProductCreate, ProductUpdate, StockAdjustmentRequest
 from app.services.auth_service import record_audit_log
 
@@ -52,12 +53,15 @@ def list_products(
     category: str | None = None,
     low_stock_only: bool = False,
     include_inactive: bool = False,
+    organization_id: int | None = None,
 ) -> list[Product]:
     stmt = (
         select(Product)
         .options(joinedload(Product.primary_supplier), joinedload(Product.secondary_supplier))
         .order_by(Product.id.desc())
     )
+    if organization_id is not None:
+        stmt = stmt.where(Product.organization_id == organization_id)
     if not include_inactive:
         stmt = stmt.where(Product.is_active.is_(True))
     if category:
@@ -70,13 +74,13 @@ def list_products(
     return list(db.scalars(stmt).all())
 
 
-def get_product(db: Session, product_id: int) -> Product:
+def get_product(db: Session, product_id: int, organization_id: int | None = None) -> Product:
     product = db.scalar(
         select(Product)
         .options(joinedload(Product.primary_supplier), joinedload(Product.secondary_supplier))
         .where(Product.id == product_id)
     )
-    if product is None:
+    if product is None or (organization_id is not None and product.organization_id != organization_id):
         raise NotFoundError(f"Product #{product_id} not found.")
     return product
 
@@ -88,6 +92,17 @@ def create_product(
     ip_address: str | None = None,
 ) -> Product:
     _validate_supplier_ids(db, payload.primary_supplier_id, payload.secondary_supplier_id)
+    if actor.organization_id is not None:
+        org = db.get(Organization, actor.organization_id)
+        if org is not None:
+            current_count = db.scalar(
+                select(func.count(Product.id)).where(Product.organization_id == org.id)
+            ) or 0
+            if current_count >= org.max_skus:
+                raise ValidationError(
+                    f"SKU limit ({org.max_skus}) reached for your {org.plan_tier} plan. Upgrade plan to add more SKUs."
+                )
+
     sku = payload.sku or _generate_sku(db, payload.category)
 
     try:
@@ -107,6 +122,7 @@ def create_product(
             current_stock=payload.current_stock,
             primary_supplier_id=payload.primary_supplier_id,
             secondary_supplier_id=payload.secondary_supplier_id,
+            organization_id=actor.organization_id,
             is_active=payload.is_active,
         )
         db.add(product)
@@ -155,7 +171,8 @@ def update_product(
     actor: User,
     ip_address: str | None = None,
 ) -> Product:
-    product = get_product(db, product_id)
+    org_scope = None if actor.role == UserRole.SUPER_ADMIN else actor.organization_id
+    product = get_product(db, product_id, organization_id=org_scope)
     data = payload.model_dump(exclude_unset=True)
 
     new_primary = data.get("primary_supplier_id", product.primary_supplier_id)
@@ -194,7 +211,8 @@ def delete_product(
     actor: User,
     ip_address: str | None = None,
 ) -> None:
-    product = get_product(db, product_id)
+    org_scope = None if actor.role == UserRole.SUPER_ADMIN else actor.organization_id
+    product = get_product(db, product_id, organization_id=org_scope)
     in_po = db.scalar(select(PurchaseOrderItem.id).where(PurchaseOrderItem.product_id == product_id).limit(1))
     in_so = db.scalar(select(SalesOrderItem.id).where(SalesOrderItem.product_id == product_id).limit(1))
     if in_po is not None or in_so is not None:
@@ -270,7 +288,8 @@ def adjust_stock(
     try:
         stmt = select(Product).where(Product.id == product_id).with_for_update()
         product = db.scalar(stmt)
-        if product is None:
+        org_scope = None if actor.role == UserRole.SUPER_ADMIN else actor.organization_id
+        if product is None or (org_scope is not None and product.organization_id != org_scope):
             raise NotFoundError(f"Product #{product_id} not found.")
 
         if payload.movement_type in (MovementType.INBOUND, MovementType.RETURN):
@@ -322,14 +341,18 @@ def list_stock_movements(
     *,
     product_id: int | None = None,
     movement_type: MovementType | None = None,
+    organization_id: int | None = None,
     limit: int = 150,
 ) -> list[StockMovement]:
     stmt = (
         select(StockMovement)
+        .join(Product, StockMovement.product_id == Product.id)
         .options(joinedload(StockMovement.product), joinedload(StockMovement.user))
         .order_by(StockMovement.created_at.desc(), StockMovement.id.desc())
         .limit(limit)
     )
+    if organization_id is not None:
+        stmt = stmt.where(Product.organization_id == organization_id)
     if product_id is not None:
         stmt = stmt.where(StockMovement.product_id == product_id)
     if movement_type is not None:
@@ -337,12 +360,13 @@ def list_stock_movements(
     return list(db.scalars(stmt).all())
 
 
-def list_low_stock_products(db: Session) -> list[Product]:
-    return list_products(db, low_stock_only=True, include_inactive=False)
+def list_low_stock_products(db: Session, organization_id: int | None = None) -> list[Product]:
+    return list_products(db, low_stock_only=True, include_inactive=False, organization_id=organization_id)
 
 
-def list_categories(db: Session) -> list[str]:
-    rows = db.scalars(
-        select(Product.category).where(Product.is_active.is_(True)).distinct().order_by(Product.category.asc())
-    ).all()
+def list_categories(db: Session, organization_id: int | None = None) -> list[str]:
+    stmt = select(Product.category).where(Product.is_active.is_(True))
+    if organization_id is not None:
+        stmt = stmt.where(Product.organization_id == organization_id)
+    rows = db.scalars(stmt.distinct().order_by(Product.category.asc())).all()
     return list(rows)

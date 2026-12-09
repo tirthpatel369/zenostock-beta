@@ -1,4 +1,9 @@
-"""Authentication, user management, and immutable audit logging services."""
+"""Authentication, 2FA, lockout throttling, user management, and audit logging services."""
+
+import json
+import re
+import secrets
+from datetime import timedelta, timezone
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -11,11 +16,23 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.core.logging_config import get_logger
-from app.core.security import hash_password, needs_rehash, verify_password
+from app.core.security import (
+    PERMISSION_KEYS,
+    build_totp_uri,
+    generate_totp_secret,
+    hash_password,
+    needs_rehash,
+    verify_password,
+    verify_totp_code,
+)
 from app.db.base import utc_now
+from app.models.enterprise import Organization, Warehouse
 from app.models.settings import SystemSetting
-from app.models.user import AuditLog, User, UserRole
+from app.models.user import AuditLog, PRIVILEGED_ADMIN_ROLES, User, UserRole
 from app.schemas.auth import RegisterRequest, UserCreate, UserUpdate
+
+MAX_FAILED_ATTEMPTS = 5
+LOCKOUT_MINUTES = 15
 
 logger = get_logger(__name__)
 
@@ -61,9 +78,10 @@ def authenticate_user(
     db: Session,
     username: str,
     password: str,
+    totp_code: str | None = None,
     ip_address: str | None = None,
 ) -> User:
-    """Validate credentials (username or email) and update last login timestamp."""
+    """Validate credentials, enforce brute-force lockout & 2FA, and log activity."""
     normalized = username.strip().lower()
     try:
         user = db.scalar(
@@ -74,7 +92,39 @@ def authenticate_user(
                 )
             )
         )
+        if user is not None and user.locked_until is not None:
+            locked_at = user.locked_until
+            if locked_at.tzinfo is None:
+                locked_at = locked_at.replace(tzinfo=timezone.utc)
+            if locked_at > utc_now():
+                record_audit_log(
+                    db,
+                    action="LOGIN_BLOCKED_LOCKED",
+                    resource_type="auth",
+                    details=f"Locked account '{user.username}' attempted login",
+                    user=user,
+                    resource_id=user.id,
+                    ip_address=ip_address,
+                )
+                db.commit()
+                raise AuthenticationError(
+                    "Account temporarily locked due to repeated failed attempts. Try again later or contact an administrator."
+                )
+
         if user is None or not verify_password(password, user.password_hash):
+            if user is not None:
+                user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+                if user.failed_login_attempts >= MAX_FAILED_ATTEMPTS:
+                    user.locked_until = utc_now() + timedelta(minutes=LOCKOUT_MINUTES)
+                    record_audit_log(
+                        db,
+                        action="ACCOUNT_LOCKED",
+                        resource_type="security",
+                        details=f"Account '{user.username}' locked for {LOCKOUT_MINUTES}m after {user.failed_login_attempts} failed attempts",
+                        user=user,
+                        resource_id=user.id,
+                        ip_address=ip_address,
+                    )
             record_audit_log(
                 db,
                 action="LOGIN_FAILED",
@@ -103,10 +153,32 @@ def authenticate_user(
             db.commit()
             raise AuthenticationError("This account has been deactivated. Contact an administrator.")
 
+        if user.totp_enabled:
+            if not verify_totp_code(user.totp_secret, totp_code):
+                record_audit_log(
+                    db,
+                    action="LOGIN_2FA_FAILED",
+                    resource_type="security",
+                    details=f"Invalid or missing 2FA code for '{user.username}'",
+                    user=user,
+                    resource_id=user.id,
+                    ip_address=ip_address,
+                )
+                db.commit()
+                msg = (
+                    "Two-factor authentication code required."
+                    if not totp_code
+                    else "Invalid two-factor authentication code."
+                )
+                raise AuthenticationError(msg)
+
         if needs_rehash(user.password_hash):
             user.password_hash = hash_password(password)
 
+        user.failed_login_attempts = 0
+        user.locked_until = None
         user.last_login_at = utc_now()
+        user.last_login_ip = ip_address
         record_audit_log(
             db,
             action="USER_LOGIN",
@@ -127,8 +199,11 @@ def authenticate_user(
         raise RuntimeError("Authentication failed due to a database error.") from exc
 
 
-def list_users(db: Session) -> list[User]:
-    return list(db.scalars(select(User).order_by(User.id.asc())).all())
+def list_users(db: Session, organization_id: int | None = None) -> list[User]:
+    stmt = select(User).order_by(User.id.asc())
+    if organization_id is not None:
+        stmt = stmt.where(User.organization_id == organization_id)
+    return list(db.scalars(stmt).all())
 
 
 def get_user(db: Session, user_id: int) -> User:
@@ -145,12 +220,15 @@ def create_user(
     ip_address: str | None = None,
 ) -> User:
     try:
+        default_org = db.scalar(select(Organization).order_by(Organization.id.asc()))
+        org_id = actor.organization_id if (actor and actor.organization_id) else (default_org.id if default_org else None)
         user = User(
             username=payload.username,
             email=payload.email.lower(),
             full_name=payload.full_name.strip(),
             password_hash=hash_password(payload.password),
             role=payload.role,
+            organization_id=org_id,
             is_active=payload.is_active,
         )
         db.add(user)
@@ -189,12 +267,12 @@ def update_user(
             raise ValidationError("You cannot deactivate your own active Admin account.")
 
         if (
-            user.role == UserRole.ADMIN
-            and (payload.is_active is False or (payload.role is not None and payload.role != UserRole.ADMIN))
+            user.role in PRIVILEGED_ADMIN_ROLES
+            and (payload.is_active is False or (payload.role is not None and payload.role not in PRIVILEGED_ADMIN_ROLES))
         ):
             active_admins = db.scalar(
                 select(func.count(User.id)).where(
-                    User.role == UserRole.ADMIN,
+                    User.role.in_(PRIVILEGED_ADMIN_ROLES),
                     User.is_active.is_(True),
                 )
             )
@@ -217,6 +295,14 @@ def update_user(
         if payload.password is not None:
             user.password_hash = hash_password(payload.password)
             changes.append("password_reset")
+        if payload.unlock_account:
+            user.failed_login_attempts = 0
+            user.locked_until = None
+            changes.append("unlocked")
+        if payload.permissions is not None:
+            filtered = {k: bool(v) for k, v in payload.permissions.items() if k in PERMISSION_KEYS}
+            user.permissions_json = json.dumps(filtered)
+            changes.append("permissions_updated")
 
         record_audit_log(
             db,
@@ -302,14 +388,46 @@ def register_workspace_user(
     org_label = payload.company_name.strip() or f"Customer ({payload.full_name.strip()})"
 
     try:
+        org_id: int | None = None
+        if payload.account_type == "business":
+            raw_slug = re.sub(r"[^a-z0-9]+", "-", payload.company_name.lower()).strip("-") or "org"
+            slug = f"{raw_slug[:50]}-{secrets.token_hex(3)}"
+            org = Organization(
+                name=payload.company_name.strip(),
+                slug=slug,
+                plan_tier="Trial",
+                subscription_status="Trialing",
+                max_users=15,
+                max_skus=500,
+                gstin="UNREGISTERED",
+                state_code=payload.gst_state_code.strip() or "24",
+                contact_email=email,
+                trial_ends_at=utc_now() + timedelta(days=14),
+            )
+            db.add(org)
+            db.flush()
+            org_id = org.id
+            db.add(
+                Warehouse(
+                    organization_id=org.id,
+                    code=f"WH-{org.id}-MAIN",
+                    name=f"{payload.company_name.strip()} Main Warehouse",
+                    city=payload.state.strip(),
+                    address=f"{payload.state.strip()}, {payload.country.strip()}",
+                    is_active=True,
+                )
+            )
+
         user = User(
             username=username,
             email=email,
             full_name=payload.full_name.strip(),
             password_hash=hash_password(payload.password),
             role=assigned_role,
+            organization_id=org_id,
             is_active=True,
             last_login_at=utc_now(),
+            last_login_ip=ip_address,
         )
         db.add(user)
         db.flush()
@@ -343,3 +461,75 @@ def register_workspace_user(
         db.rollback()
         logger.exception("Failed to register user")
         raise RuntimeError("Database error during registration.") from exc
+
+
+def setup_user_totp(db: Session, user: User) -> dict[str, str]:
+    secret = generate_totp_secret()
+    user.totp_secret = secret
+    user.totp_enabled = False
+    db.commit()
+    return {
+        "secret": secret,
+        "otpauth_uri": build_totp_uri(secret, user.email),
+    }
+
+
+def enable_user_totp(db: Session, user: User, code: str, ip_address: str | None = None) -> User:
+    if not user.totp_secret or not verify_totp_code(user.totp_secret, code):
+        raise ValidationError("Invalid 6-digit verification code. Confirm your authenticator clock and try again.")
+    user.totp_enabled = True
+    record_audit_log(
+        db,
+        action="USER_2FA_ENABLED",
+        resource_type="security",
+        resource_id=user.id,
+        details=f"Enabled TOTP two-factor authentication for '{user.username}'",
+        user=user,
+        ip_address=ip_address,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def disable_user_totp(db: Session, user: User, code: str, ip_address: str | None = None) -> User:
+    if user.totp_enabled and not verify_totp_code(user.totp_secret, code):
+        raise ValidationError("Invalid 2FA verification code.")
+    user.totp_enabled = False
+    user.totp_secret = None
+    record_audit_log(
+        db,
+        action="USER_2FA_DISABLED",
+        resource_type="security",
+        resource_id=user.id,
+        details=f"Disabled TOTP two-factor authentication for '{user.username}'",
+        user=user,
+        ip_address=ip_address,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def change_user_password(
+    db: Session,
+    user: User,
+    current_password: str,
+    new_password: str,
+    ip_address: str | None = None,
+) -> None:
+    if not verify_password(current_password, user.password_hash):
+        raise AuthenticationError("Current password is incorrect.")
+    if current_password == new_password:
+        raise ValidationError("New password must differ from your current password.")
+    user.password_hash = hash_password(new_password)
+    record_audit_log(
+        db,
+        action="PASSWORD_CHANGED",
+        resource_type="security",
+        resource_id=user.id,
+        details=f"User '{user.username}' updated account password",
+        user=user,
+        ip_address=ip_address,
+    )
+    db.commit()

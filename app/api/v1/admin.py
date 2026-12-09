@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_client_ip, require_roles
 from app.db.session import get_db
-from app.models.user import AuditLog, User, UserRole
+from app.models.user import AuditLog, PRIVILEGED_ADMIN_ROLES, User, UserRole
 from app.schemas.auth import AuditLogOut
 from app.schemas.dashboard import SystemSettingUpdate
 from app.services import system_service
@@ -19,7 +19,7 @@ router = APIRouter(tags=["Administration"])
 @router.get("/admin/settings")
 def list_settings(
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN, check_csrf=False)),
+    _admin: User = Depends(require_roles(*PRIVILEGED_ADMIN_ROLES, UserRole.AUDITOR, check_csrf=False)),
 ) -> list[dict]:
     settings = system_service.list_settings(db)
     return [
@@ -39,7 +39,7 @@ def upsert_setting(
     payload: SystemSettingUpdate,
     request: Request,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(UserRole.ADMIN)),
+    admin: User = Depends(require_roles(*PRIVILEGED_ADMIN_ROLES)),
 ) -> dict:
     setting = system_service.upsert_setting(db, payload, actor=admin, ip_address=get_client_ip(request))
     return {
@@ -55,7 +55,7 @@ def upsert_setting(
 def list_audit_logs(
     limit: int = Query(default=200, ge=1, le=500),
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_roles(UserRole.ADMIN, check_csrf=False)),
+    _admin: User = Depends(require_roles(*PRIVILEGED_ADMIN_ROLES, UserRole.AUDITOR, check_csrf=False)),
 ) -> list[AuditLog]:
     return system_service.list_audit_logs(db, limit=limit)
 
@@ -64,7 +64,7 @@ def list_audit_logs(
 def download_backup(
     request: Request,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(UserRole.ADMIN, check_csrf=False)),
+    admin: User = Depends(require_roles(*PRIVILEGED_ADMIN_ROLES, check_csrf=False)),
 ) -> Response:
     payload = system_service.export_database_backup(db, actor=admin, ip_address=get_client_ip(request))
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")

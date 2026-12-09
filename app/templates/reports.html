@@ -188,6 +188,138 @@
     </table>
   </div>
 </div>
+
+<!-- Enterprise Analytics Suite (Supplier Performance, Turnover Predictions, Staff Activity, Damage Loss) -->
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mt-6">
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Inventory Turnover &amp; Low-Stock Predictions</h2>
+      <span class="text-[11px] font-mono text-slate-400">Window: {{ selected_days }}d</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 uppercase text-slate-500">
+          <tr>
+            <th class="px-4 py-2 text-left">SKU</th>
+            <th class="px-4 py-2 text-right">Stock</th>
+            <th class="px-4 py-2 text-right">Daily Burn</th>
+            <th class="px-4 py-2 text-right">Cover Days</th>
+            <th class="px-4 py-2 text-right">Turnover/Yr</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for tp in enterprise.turnover_predictions[:8] %}
+          <tr>
+            <td class="px-4 py-2 font-mono font-semibold">{{ tp.sku }}</td>
+            <td class="px-4 py-2 text-right font-mono">{{ tp.current_stock }}</td>
+            <td class="px-4 py-2 text-right font-mono">{{ tp.daily_burn }}</td>
+            <td class="px-4 py-2 text-right font-mono font-bold {% if tp.days_of_cover is not none and tp.days_of_cover <= 14 %}text-rose-600{% else %}text-emerald-600{% endif %}">
+              {{ tp.days_of_cover if tp.days_of_cover is not none else "No Outbound" }}
+            </td>
+            <td class="px-4 py-2 text-right font-mono">{{ tp.annual_turnover }}x</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Supplier Performance &amp; Spend</h2>
+      <span class="text-[11px] font-mono text-slate-400">PO Fulfillment</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 uppercase text-slate-500">
+          <tr>
+            <th class="px-4 py-2 text-left">Vendor</th>
+            <th class="px-4 py-2 text-right">POs</th>
+            <th class="px-4 py-2 text-right">Received</th>
+            <th class="px-4 py-2 text-right">Rate</th>
+            <th class="px-4 py-2 text-right">Total Spend</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for sp in enterprise.supplier_performance %}
+          <tr>
+            <td class="px-4 py-2 font-medium">{{ sp.vendor_name }}</td>
+            <td class="px-4 py-2 text-right font-mono">{{ sp.total_pos }}</td>
+            <td class="px-4 py-2 text-right font-mono">{{ sp.received_pos }}</td>
+            <td class="px-4 py-2 text-right font-mono">{{ sp.completion_rate }}%</td>
+            <td class="px-4 py-2 text-right font-mono font-bold">{{ sp.total_spend | money(currency_symbol) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No supplier purchase orders recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Employee Stock Activity ({{ selected_days }}d)</h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 uppercase text-slate-500">
+          <tr>
+            <th class="px-4 py-2 text-left">Employee</th>
+            <th class="px-4 py-2 text-right">Moves</th>
+            <th class="px-4 py-2 text-right">Inbound</th>
+            <th class="px-4 py-2 text-right">Issued</th>
+            <th class="px-4 py-2 text-right">Returned</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for ea in enterprise.employee_activity %}
+          <tr>
+            <td class="px-4 py-2 font-medium">{{ ea.full_name }} <span class="font-mono text-slate-400">@{{ ea.username }}</span></td>
+            <td class="px-4 py-2 text-right font-mono">{{ ea.moves }}</td>
+            <td class="px-4 py-2 text-right font-mono text-emerald-600">+{{ ea.inbound }}</td>
+            <td class="px-4 py-2 text-right font-mono text-rose-600">-{{ ea.issued }}</td>
+            <td class="px-4 py-2 text-right font-mono text-sky-600">+{{ ea.returned }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">No employee stock activity in this window.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Damaged &amp; Lost Stock Summary</h2>
+      <span class="font-mono text-xs font-bold text-rose-600">Loss: {{ enterprise.total_damage_cost | money(currency_symbol) }}</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+        <thead class="bg-slate-50 dark:bg-slate-800/80 uppercase text-slate-500">
+          <tr>
+            <th class="px-4 py-2 text-left">SKU</th>
+            <th class="px-4 py-2 text-left">Product</th>
+            <th class="px-4 py-2 text-right">Units Lost</th>
+            <th class="px-4 py-2 text-right">Cost Impact</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for d in enterprise.damage_report %}
+          <tr>
+            <td class="px-4 py-2 font-mono">{{ d.sku }}</td>
+            <td class="px-4 py-2">{{ d.name }}</td>
+            <td class="px-4 py-2 text-right font-mono text-rose-600">{{ d.units }}</td>
+            <td class="px-4 py-2 text-right font-mono font-bold">{{ d.cost_loss | money(currency_symbol) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">Zero damaged or lost inventory recorded in this window.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
