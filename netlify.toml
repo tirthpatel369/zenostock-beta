@@ -3,6 +3,12 @@
 [build]
   publish = "netlify_public"
 
+[context.beta]
+  publish = "netlify_public"
+
+[context.deploy-preview]
+  publish = "netlify_public"
+
 # Once your FastAPI backend (Dockerfile) is live on Render / Railway with Supabase,
 # uncomment the proxy block below and replace YOUR-BACKEND-URL with your backend domain
 # so https://zeno-ims.netlify.app serves the full live Python + PostgreSQL application.

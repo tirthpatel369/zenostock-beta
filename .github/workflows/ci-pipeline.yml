@@ -1,0 +1,115 @@
+name: ZenoStock CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - beta
+      - main
+  pull_request:
+    branches:
+      - beta
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci-checks:
+    name: Migrate, Seed, Test & Docker Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ims_user
+          POSTGRES_PASSWORD: ims_secure_password
+          POSTGRES_DB: ims_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U ims_user -d ims_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify safe template onclick handlers
+        run: |
+          if grep -rn "onclick=.*tojson" app/templates/; then
+            echo "Found unsafe inline tojson inside HTML onclick attribute."
+            exit 1
+          fi
+
+      - name: Run Alembic migrations & seed on PostgreSQL 16
+        env:
+          APP_ENV: staging
+          SECRET_KEY: ci-pipeline-validation-secret-key-at-least-32-chars
+          DATABASE_URL: postgresql+psycopg://ims_user:ims_secure_password@localhost:5432/ims_db
+        run: |
+          alembic upgrade head
+          python seed.py
+
+      - name: Run pytest integration suite
+        env:
+          SECRET_KEY: ci-pipeline-validation-secret-key-at-least-32-chars
+        run: pytest -v
+
+      - name: Verify production Docker image build
+        run: docker build -t zenostock-ims:ci .
+
+  deploy-beta:
+    name: Trigger Beta Environment Deploy
+    needs: ci-checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/beta'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Beta Deploy Hook (if configured)
+        env:
+          RENDER_BETA_DEPLOY_HOOK_URL: ${{ secrets.RENDER_BETA_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_BETA_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_BETA_DEPLOY_HOOK_URL"
+            echo "Triggered Render beta deployment."
+          else
+            echo "RENDER_BETA_DEPLOY_HOOK_URL secret not set; skipping automatic beta webhook."
+          fi
+
+  deploy-production:
+    name: Trigger Production Deploy
+    needs: ci-checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render & Netlify Production Hooks (if configured)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "Triggered Render production deployment."
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret not set; skipping automatic Render production webhook."
+          fi
+          if [ -n "$NETLIFY_BUILD_HOOK_URL" ]; then
+            curl -fsS -X POST -d '{}' "$NETLIFY_BUILD_HOOK_URL"
+            echo "Triggered Netlify production build."
+          else
+            echo "NETLIFY_BUILD_HOOK_URL secret not set; skipping automatic Netlify webhook."
+          fi
