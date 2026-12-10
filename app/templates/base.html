@@ -31,21 +31,27 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    @media (min-width: 768px) {
+      #sidebar[data-collapsed="true"] nav a { justify-content: center; padding-left: 0; padding-right: 0; }
+      #sidebar[data-collapsed="true"] #sidebar-header-row { justify-content: center; padding-left: 0; padding-right: 0; }
+    }
+  </style>
 </head>
-<body data-is-admin="{{ 'true' if is_admin else 'false' }}" class="h-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased">
-  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-md"></div>
+<body data-is-admin="{{ 'true' if is_admin else 'false' }}" class="h-full bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased overflow-x-hidden">
+  <div id="toast-container" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 pointer-events-none max-w-md"></div>
 
-  <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-950/60 z-30 hidden lg:hidden"></div>
+  <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-950/60 z-20 hidden md:hidden"></div>
 
-  <div class="min-h-screen flex bg-white dark:bg-slate-950">
+  <div class="min-h-screen flex bg-white dark:bg-slate-950 overflow-x-hidden">
     <!-- Sticky 100vh Black Sidebar -->
     <aside id="sidebar" data-collapsed="false"
-      class="fixed inset-y-0 left-0 z-40 w-64 lg:w-64 lg:sticky lg:top-0 lg:h-screen bg-[#111214] border-r border-zinc-800/90 text-zinc-100 transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex flex-col justify-between shrink-0">
+      class="fixed inset-y-0 left-0 z-30 w-64 md:w-64 md:sticky md:top-0 md:h-screen bg-[#111214] border-r border-zinc-800/90 text-zinc-100 transform -translate-x-full md:translate-x-0 transition-all duration-200 flex flex-col justify-between shrink-0">
 
       <!-- Top Brand + Collapse Toggle -->
       <div class="flex flex-col min-h-0 flex-1">
-        <div class="h-14 px-4 border-b border-zinc-800/90 flex items-center justify-between shrink-0">
-          <a href="/dashboard" class="flex items-center gap-2.5 min-w-0">
+        <div id="sidebar-header-row" class="h-14 px-3.5 border-b border-zinc-800/90 flex items-center justify-between gap-2 shrink-0">
+          <a id="sidebar-brand-link" href="/dashboard" class="flex items-center gap-2.5 min-w-0">
             <div class="w-8 h-8 rounded-lg bg-[#EF4444] flex items-center justify-center font-bold text-white shrink-0 shadow-sm">
               <i data-lucide="layers" class="w-4 h-4"></i>
             </div>
@@ -55,10 +61,10 @@
             </div>
           </a>
           <button type="button" onclick="toggleSidebarCollapse()" title="Collapse sidebar"
-            class="hidden lg:inline-flex p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition">
+            class="hidden md:inline-flex p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition shrink-0">
             <i id="sidebar-collapse-icon" data-lucide="panel-left-close" class="w-4 h-4"></i>
           </button>
-          <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-zinc-400 hover:text-white">
+          <button type="button" onclick="toggleMobileSidebar()" class="md:hidden p-1.5 text-zinc-400 hover:text-white shrink-0">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
@@ -147,12 +153,12 @@
       </div>
     </aside>
 
-    <!-- Main Column (Pure White Page Background) -->
-    <div class="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950">
+    <!-- Main Column (Pure White Page Background, shifted cleanly right of sidebar) -->
+    <div class="flex-1 flex flex-col min-w-0 max-w-full overflow-x-hidden bg-white dark:bg-slate-950">
       <!-- Slim Top Utility Bar -->
       <div class="sticky top-0 z-20 h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3 min-w-0">
-          <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <button type="button" onclick="toggleMobileSidebar()" class="md:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
             <i data-lucide="menu" class="w-4 h-4"></i>
           </button>
           {% if not is_customer %}
@@ -162,8 +168,8 @@
               class="w-7 h-7 rounded-full bg-[#EF4444] hover:bg-rose-600 text-white flex items-center justify-center shadow-xs transition">
               <i data-lucide="plus" class="w-4 h-4"></i>
             </button>
-            <div id="quick-create-menu" data-dropdown-menu
-              class="hidden absolute left-0 mt-2 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1.5 text-xs">
+            <div id="quick-create-menu" data-dropdown-menu data-align="left"
+              class="hidden fixed w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-[80] py-1.5 text-xs">
               {% if is_manager_or_admin %}
               <a href="/inventory?open=new" class="flex items-center gap-2 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
                 <i data-lucide="package-plus" class="w-3.5 h-3.5 text-rose-500"></i>
@@ -343,7 +349,7 @@
       </header>
 
       <!-- Standardized 24px (p-6) Pure White Page Body -->
-      <main class="flex-1 p-6 max-w-7xl w-full mx-auto bg-white dark:bg-slate-950">
+      <main class="flex-1 min-w-0 p-6 max-w-7xl w-full mx-auto bg-white dark:bg-slate-950">
         {% block content %}{% endblock %}
       </main>
     </div>

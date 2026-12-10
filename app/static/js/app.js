@@ -179,15 +179,22 @@
     if (!sidebar) return;
     sidebar.dataset.collapsed = collapsed ? "true" : "false";
     if (collapsed) {
-      sidebar.classList.remove("lg:w-64");
-      sidebar.classList.add("lg:w-[72px]");
+      sidebar.classList.remove("md:w-64");
+      sidebar.classList.add("md:w-[72px]");
     } else {
-      sidebar.classList.remove("lg:w-[72px]");
-      sidebar.classList.add("lg:w-64");
+      sidebar.classList.remove("md:w-[72px]");
+      sidebar.classList.add("md:w-64");
     }
     sidebar.querySelectorAll(".sidebar-label").forEach((el) => {
-      el.classList.toggle("lg:hidden", collapsed);
+      el.classList.toggle("md:hidden", collapsed);
     });
+    const brandLink = document.getElementById("sidebar-brand-link");
+    const hdrRow = document.getElementById("sidebar-header-row");
+    if (brandLink) brandLink.classList.toggle("md:hidden", collapsed);
+    if (hdrRow) {
+      hdrRow.classList.toggle("md:justify-center", collapsed);
+      hdrRow.classList.toggle("justify-between", !collapsed);
+    }
     const collapseIcon = document.getElementById("sidebar-collapse-icon");
     if (collapseIcon) {
       collapseIcon.setAttribute("data-lucide", collapsed ? "panel-left-open" : "panel-left-close");
@@ -203,7 +210,7 @@
     applySidebarCollapsedState(next);
   };
 
-  /* Dropdown Menus & Popovers (viewport-aware fixed positioning so table overflow never clips) */
+  /* Dropdown Menus & Popovers (viewport + sidebar-aware positioning so nothing hides behind the black sidebar) */
   window.toggleDropdown = function (menuId, event) {
     if (event) event.stopPropagation();
     const target = document.getElementById(menuId);
@@ -215,11 +222,30 @@
       const trigger = event ? event.currentTarget : target.previousElementSibling;
       if (trigger && trigger.getBoundingClientRect) {
         const rect = trigger.getBoundingClientRect();
-        target.style.position = "fixed";
-        target.style.right = Math.max(8, window.innerWidth - rect.right) + "px";
-        target.style.left = "auto";
-        target.style.zIndex = "60";
+        const sidebar = document.getElementById("sidebar");
+        const sbRect = sidebar && window.innerWidth >= 768 ? sidebar.getBoundingClientRect() : null;
+        const minLeft = sbRect && sbRect.right > 0 ? sbRect.right + 8 : 8;
+        const menuWidth = target.offsetWidth || 192;
         const menuHeight = target.offsetHeight || 180;
+
+        target.style.position = "fixed";
+        target.style.zIndex = "80";
+
+        if (target.dataset.align === "left") {
+          const leftPos = Math.min(Math.max(minLeft, rect.left), window.innerWidth - menuWidth - 8);
+          target.style.left = leftPos + "px";
+          target.style.right = "auto";
+        } else {
+          const idealLeft = rect.right - menuWidth;
+          if (idealLeft < minLeft) {
+            target.style.left = minLeft + "px";
+            target.style.right = "auto";
+          } else {
+            target.style.right = Math.max(8, window.innerWidth - rect.right) + "px";
+            target.style.left = "auto";
+          }
+        }
+
         if (rect.bottom + menuHeight + 12 > window.innerHeight && rect.top > menuHeight + 12) {
           target.style.top = (rect.top - menuHeight - 6) + "px";
         } else {
