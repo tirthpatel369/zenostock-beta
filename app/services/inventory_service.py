@@ -116,6 +116,8 @@ def create_product(
             gst_rate=payload.gst_rate,
             batch_number=payload.batch_number.strip(),
             warehouse_bin=payload.warehouse_bin.strip(),
+            weight_kg=payload.weight_kg,
+            storage_requirement=payload.storage_requirement.strip(),
             unit_price=payload.unit_price,
             cost_price=payload.cost_price,
             reorder_point=payload.reorder_point,

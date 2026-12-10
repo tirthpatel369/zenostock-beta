@@ -44,6 +44,8 @@ class Product(Base):
     gst_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=Decimal("18.00"))
     batch_number: Mapped[str] = mapped_column(String(64), nullable=False, default="BATCH-2026-01")
     warehouse_bin: Mapped[str] = mapped_column(String(80), nullable=False, default="WH-AMD-A1", index=True)
+    weight_kg: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False, default=Decimal("1.00"))
+    storage_requirement: Mapped[str] = mapped_column(String(64), nullable=False, default="Standard Shelf", index=True)
 
     unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     cost_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

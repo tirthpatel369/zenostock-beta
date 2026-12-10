@@ -134,10 +134,16 @@
             {% else %}{{ badge(u.role.value, 'info') }}{% endif %}
           </td>
           <td class="px-5 py-3">
-            {% if u.is_active %}{{ badge("Active", "success") }}{% else %}{{ badge("Inactive", "neutral") }}{% endif %}
+            <div class="flex items-center gap-1.5">
+              {% if u.is_active %}{{ badge("Active", "success") }}{% else %}{{ badge("Inactive", "neutral") }}{% endif %}
+              {% if u.email_verified is defined and not u.email_verified %}
+              {{ badge("Verify Pending", "warning") }}
+              {% endif %}
+            </div>
           </td>
           <td class="px-5 py-3 font-mono text-xs text-slate-500">
             {{ u.last_login_at.strftime("%Y-%m-%d %H:%M") if u.last_login_at else "Never" }}
+            {% if u.two_factor_enabled %}<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">2FA</span>{% endif %}
           </td>
           <td class="px-5 py-3 text-right whitespace-nowrap space-x-1.5">
             <button type="button" onclick="editUserById({{ u.id }})"
@@ -225,6 +231,34 @@
         </div>
       </div>
     </div>
+
+    <!-- Weight Unit Dropdown -->
+    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
+      <label for="ctrl-weight-unit" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Default Weight Unit</label>
+      <p class="text-[11px] text-slate-500 mb-2.5">Unit used for shipping &amp; catalog weights</p>
+      <div class="flex gap-2">
+        {% set w_unit = settings_map.get('weight_unit', 'kg') %}
+        <select id="ctrl-weight-unit" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
+          <option value="kg" {% if w_unit == 'kg' %}selected{% endif %}>Kilograms (kg)</option>
+          <option value="lbs" {% if w_unit == 'lbs' %}selected{% endif %}>Pounds (lbs)</option>
+          <option value="g" {% if w_unit == 'g' %}selected{% endif %}>Grams (g)</option>
+        </select>
+        <button type="button" onclick="saveKnownSetting('weight_unit', document.getElementById('ctrl-weight-unit').value, 'Default weight unit for product weights')"
+          class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Apply</button>
+      </div>
+    </div>
+
+    <!-- Low-Stock Trigger Multiplier % -->
+    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
+      <label for="ctrl-threshold" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">Low-Stock Trigger (%)</label>
+      <p class="text-[11px] text-slate-500 mb-2.5">Alert trigger relative to SKU reorder threshold</p>
+      <div class="flex gap-2">
+        <input id="ctrl-threshold" type="number" min="50" max="200" value="{{ settings_map.get('low_stock_threshold_pct', '100') }}"
+          class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono" />
+        <button type="button" onclick="saveKnownSetting('low_stock_threshold_pct', document.getElementById('ctrl-threshold').value, 'Low-stock warning threshold percentage')"
+          class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Apply</button>
+      </div>
+    </div>
   </div>
 
   <!-- Custom Setting Form -->
@@ -298,6 +332,48 @@
       <button type="button" id="audit-next" onclick="changeAuditPage(1)" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 disabled:opacity-40">Next</button>
     </div>
   </div>
+</div>
+
+<!-- PostgreSQL Live Database Table Inspector (Admin Only) -->
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden mt-6">
+  <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Database Explorer (PostgreSQL Live Snapshot)</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Read-only admin inspector for core workspace tables</p>
+    </div>
+    <div class="flex flex-wrap gap-1.5">
+      {% for tbl in db_tables_preview %}
+      <button type="button" data-db-tab="{{ tbl.key }}" onclick="switchDbTable('{{ tbl.key }}')"
+        class="db-tab-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition {% if loop.first %}bg-slate-900 text-white border-slate-900 dark:bg-indigo-600 dark:border-indigo-600{% else %}bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50{% endif %}">
+        {{ tbl.label }} <span class="font-mono opacity-75">({{ tbl.count }})</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+  {% for tbl in db_tables_preview %}
+  <div id="db-panel-{{ tbl.key }}" class="db-table-panel {% if not loop.first %}hidden{% endif %} overflow-x-auto max-h-80">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+      <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500 sticky top-0">
+        <tr>
+          {% for col in tbl.columns %}
+          <th class="px-4 py-2.5 text-left font-semibold whitespace-nowrap">{{ col }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for row in tbl.rows %}
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          {% for cell in row %}
+          <td class="px-4 py-2 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap max-w-[220px] truncate">{{ cell }}</td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ tbl.columns | length }}" class="px-4 py-8 text-center text-slate-500">No rows in table.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
 </div>
 
 <!-- User Modal -->
@@ -689,6 +765,18 @@
     } catch (err) {
       showToast(err.message, "error");
     }
+  }
+
+  function switchDbTable(key) {
+    document.querySelectorAll(".db-table-panel").forEach((el) => {
+      el.classList.toggle("hidden", el.id !== `db-panel-${key}`);
+    });
+    document.querySelectorAll(".db-tab-btn").forEach((btn) => {
+      const on = btn.dataset.dbTab === key;
+      btn.className = on
+        ? "db-tab-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition bg-slate-900 text-white border-slate-900 dark:bg-indigo-600 dark:border-indigo-600"
+        : "db-tab-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50";
+    });
   }
 
   renderAuditLogs();

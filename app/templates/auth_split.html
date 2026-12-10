@@ -143,9 +143,12 @@
               class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-[#0F766E]/25 focus:border-[#0F766E] outline-none text-sm font-mono tracking-widest"
               placeholder="6-digit code" />
           </div>
-          <div class="text-right">
-            <button type="button" onclick="document.getElementById('login-totp-wrap').classList.toggle('hidden')" class="text-[11px] font-medium text-slate-500 hover:text-[#0F766E]">
-              Using 2FA? Enter code
+          <div class="flex items-center justify-between text-[11px]">
+            <button type="button" onclick="openForgotScreen()" class="font-medium text-slate-500 hover:text-slate-900">
+              Forgot password?
+            </button>
+            <button type="button" onclick="document.getElementById('login-totp-wrap').classList.toggle('hidden')" class="font-medium text-slate-500 hover:text-[#0F766E]">
+              Using MFA / 2FA?
             </button>
           </div>
           <button type="submit" id="login-btn"
@@ -153,6 +156,75 @@
             Sign In
           </button>
         </form>
+
+        <!-- DEDICATED MFA / 2FA OTP SCREEN -->
+        <form id="mfa-screen" class="hidden space-y-4">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+            <div class="font-bold text-slate-900">Two-Factor Verification Required</div>
+            <p>Enter the 6-digit one-time passcode from your authenticator app.</p>
+          </div>
+          <div>
+            <label for="mfa-otp-input" class="block text-xs font-semibold text-slate-700 mb-1">6-Digit OTP Code *</label>
+            <input id="mfa-otp-input" type="text" maxlength="6" inputmode="numeric" required placeholder="000000"
+              class="w-full px-4 py-3 rounded-lg border border-slate-300 text-center text-lg font-mono tracking-[0.4em] focus:border-slate-900 outline-none" />
+          </div>
+          <button type="submit" id="mfa-verify-btn" class="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm">
+            Verify OTP &amp; Sign In
+          </button>
+          <button type="button" onclick="switchAuthMode('login')" class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-900">
+            &larr; Back to Sign In
+          </button>
+        </form>
+
+        <!-- FORGOT PASSWORD / RESET LINK SCREEN -->
+        <div id="forgot-screen" class="hidden space-y-5">
+          <form id="forgot-request-form" class="space-y-3">
+            <div>
+              <label for="fp-email" class="block text-xs font-semibold text-slate-700 mb-1">Account Email Address *</label>
+              <input id="fp-email" type="email" required placeholder="you@company.com"
+                class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-slate-900 outline-none" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+              Request Password Reset Token
+            </button>
+          </form>
+          <div id="fp-msg" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"></div>
+          <form id="reset-complete-form" class="space-y-3 pt-4 border-t border-slate-200">
+            <div class="text-xs font-bold text-slate-900">Have a Reset Token? Set New Password</div>
+            <input id="rp-token" type="text" required placeholder="Paste reset token"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono" />
+            <input id="rp-password" type="password" required minlength="8" placeholder="New password (min 8 chars)"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            <button type="submit" class="w-full py-2 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-semibold">
+              Reset Password
+            </button>
+          </form>
+          <button type="button" onclick="switchAuthMode('login')" class="w-full py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900">
+            &larr; Back to Sign In
+          </button>
+        </div>
+
+        <!-- EMAIL VERIFICATION PENDING SCREEN -->
+        <div id="verify-pending-screen" class="hidden space-y-4">
+          <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-center">
+            <div class="w-11 h-11 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+              <i data-lucide="mail-check" class="w-5 h-5"></i>
+            </div>
+            <h2 class="font-display text-lg font-bold text-slate-900">Verify Your Email Address</h2>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              We created your workspace and sent a verification token to <strong id="vp-email-label">your inbox</strong>.
+            </p>
+          </div>
+          <div id="vp-status" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium"></div>
+          <button type="button" id="vp-verify-btn" onclick="completeEmailVerification()"
+            class="w-full py-2.5 px-4 rounded-lg bg-[#0F766E] hover:bg-teal-800 text-white font-semibold text-xs shadow-sm">
+            Confirm Email Verification
+          </button>
+          <a id="vp-continue-link" href="/dashboard"
+            class="block text-center w-full py-2.5 px-4 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold text-xs">
+            Continue to Workspace &rarr;
+          </a>
+        </div>
 
         <!-- REGISTER FORM -->
         <form id="register-form" class="space-y-3.5 {% if mode != 'register' %}hidden{% endif %}">
@@ -271,24 +343,47 @@
       }
     }
 
+    let pendingVerifyToken = "";
+    let pendingRedirectUrl = "/dashboard";
+
+    function hideAllAuthScreens() {
+      ["login-form", "register-form", "mfa-screen", "forgot-screen", "verify-pending-screen"].forEach((id) => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.getElementById("auth-error").classList.add("hidden");
+    }
+
+    function openForgotScreen() {
+      hideAllAuthScreens();
+      document.getElementById("forgot-screen").classList.remove("hidden");
+      document.getElementById("auth-heading").textContent = "Reset Password";
+      document.getElementById("auth-sub").textContent = "Request a reset link or enter an issued reset token";
+    }
+
+    function openMfaScreen() {
+      hideAllAuthScreens();
+      document.getElementById("mfa-screen").classList.remove("hidden");
+      document.getElementById("auth-heading").textContent = "MFA Verification";
+      document.getElementById("auth-sub").textContent = "Step 2 of 2: Enter your authenticator OTP";
+      document.getElementById("mfa-otp-input").focus();
+    }
+
     function switchAuthMode(mode) {
       currentAuthMode = mode;
+      hideAllAuthScreens();
       const loginForm = document.getElementById("login-form");
       const regForm = document.getElementById("register-form");
       const heading = document.getElementById("auth-heading");
       const btnL = document.getElementById("btn-mode-login");
       const btnR = document.getElementById("btn-mode-register");
-      document.getElementById("auth-error").classList.add("hidden");
 
       if (mode === "register") {
-        loginForm.classList.add("hidden");
         regForm.classList.remove("hidden");
         heading.textContent = "Create Account";
         btnR.className = "px-3 py-1.5 rounded-md transition bg-white text-slate-900 shadow-xs";
         btnL.className = "px-3 py-1.5 rounded-md transition text-slate-500";
         document.getElementById("toggle-prompt").innerHTML = 'Already have an account? <a href="#" onclick="switchAuthMode(\'login\'); return false;" class="font-semibold text-[#0F766E] hover:underline">Sign In</a>';
       } else {
-        regForm.classList.add("hidden");
         loginForm.classList.remove("hidden");
         heading.textContent = "Sign In";
         btnL.className = "px-3 py-1.5 rounded-md transition bg-white text-slate-900 shadow-xs";
@@ -338,8 +433,10 @@
         const data = await res.json();
         if (!res.ok) {
           if (data.detail && data.detail.toLowerCase().includes("two-factor")) {
-            document.getElementById("login-totp-wrap").classList.remove("hidden");
-            document.getElementById("login-totp").focus();
+            btn.disabled = false;
+            btn.textContent = "Sign In";
+            openMfaScreen();
+            return;
           }
           throw new Error(data.detail || "Invalid credentials");
         }
@@ -351,6 +448,92 @@
         btn.textContent = "Sign In";
       }
     });
+
+    document.getElementById("mfa-screen").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      errBox.classList.add("hidden");
+      try {
+        const res = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("login-username").value.trim(),
+            password: document.getElementById("login-password").value,
+            totp_code: document.getElementById("mfa-otp-input").value.trim(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Invalid OTP");
+        window.location.href = data.redirect_to || "/dashboard";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("forgot-request-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const box = document.getElementById("fp-msg");
+      try {
+        const res = await fetch("/api/v1/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: document.getElementById("fp-email").value.trim() }),
+        });
+        const data = await res.json();
+        box.textContent = data.message;
+        box.classList.remove("hidden");
+      } catch (err) {
+        box.textContent = err.message;
+        box.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("reset-complete-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("auth-error");
+      const box = document.getElementById("fp-msg");
+      errBox.classList.add("hidden");
+      try {
+        const res = await fetch("/api/v1/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token: document.getElementById("rp-token").value.trim(),
+            new_password: document.getElementById("rp-password").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Reset failed");
+        box.textContent = data.message;
+        box.classList.remove("hidden");
+        setTimeout(() => switchAuthMode("login"), 900);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    });
+
+    async function completeEmailVerification() {
+      if (!pendingVerifyToken) return;
+      const st = document.getElementById("vp-status");
+      try {
+        const res = await fetch("/api/v1/auth/verify-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: pendingVerifyToken }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Verification failed");
+        st.textContent = "Email verified! Redirecting to your workspace...";
+        st.classList.remove("hidden");
+        setTimeout(() => window.location.href = pendingRedirectUrl, 600);
+      } catch (err) {
+        st.textContent = err.message;
+        st.classList.remove("hidden");
+      }
+    }
 
     document.getElementById("register-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -377,6 +560,18 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Registration failed");
+        if (data.verification_pending && data.verification_token) {
+          pendingVerifyToken = data.verification_token;
+          pendingRedirectUrl = data.redirect_to || "/dashboard";
+          hideAllAuthScreens();
+          document.getElementById("vp-email-label").textContent = document.getElementById("reg-email").value.trim();
+          document.getElementById("vp-continue-link").href = pendingRedirectUrl;
+          document.getElementById("verify-pending-screen").classList.remove("hidden");
+          document.getElementById("auth-heading").textContent = "Verify Email";
+          document.getElementById("auth-sub").textContent = "Step 2 of 2: Confirm your email address";
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
         window.location.href = data.redirect_to || "/dashboard";
       } catch (err) {
         errBox.textContent = err.message;

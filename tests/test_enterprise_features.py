@@ -10,11 +10,11 @@ def test_auditor_readonly_and_permission_override(client: TestClient) -> None:
     csrf = login_and_get_csrf(client, "auditor", "AuditorPass123!")
     headers = {"X-CSRF-Token": csrf}
 
-    # Auditor can inspect inventory, reports, enterprise analytics, and audit logs
+    # Auditor can inspect inventory, reports, enterprise analytics, and audit logs (but /admin control panel is strictly Admin-only)
     assert client.get("/api/v1/products").status_code == 200
     assert client.get("/api/v1/reports/enterprise?days=30").status_code == 200
     assert client.get("/api/v1/admin/audit-logs").status_code == 200
-    assert client.get("/admin").status_code == 200
+    assert client.get("/admin").status_code == 403
     assert client.get("/warehouses").status_code == 200
     assert client.get("/reports").status_code == 200
 
@@ -243,3 +243,85 @@ def test_multiwarehouse_transfers_import_support_restore_and_seo(client: TestCli
     sitemap = client.get("/sitemap.xml")
     assert sitemap.status_code == 200
     assert "<urlset" in sitemap.text
+
+
+def test_auth_recovery_verification_weight_storage_and_routes(client: TestClient, db_session) -> None:
+    from sqlalchemy import select
+    from app.models.user import User
+
+    # Register & email verification flow
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "account_type": "business",
+            "company_name": "Kochi Containment Works",
+            "full_name": "Rohan Menon",
+            "email": "rohan@kochiworks.example.com",
+            "phone": "+919825099887",
+            "password": "InitialPassword1!",
+            "country": "India",
+            "state": "Gujarat",
+            "gst_state_code": "24",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    token = reg.json().get("verification_token")
+    assert token
+
+    ver = client.post("/api/v1/auth/verify-email", json={"token": token})
+    assert ver.status_code == 200
+    assert ver.json()["email"] == "rohan@kochiworks.example.com"
+
+    # Forgot password + Reset password flow
+    fg = client.post("/api/v1/auth/forgot-password", json={"email": "rohan@kochiworks.example.com"})
+    assert fg.status_code == 200
+    db_session.expire_all()
+    user_obj = db_session.scalar(select(User).where(User.email == "rohan@kochiworks.example.com"))
+    assert user_obj is not None and user_obj.reset_token
+
+    rst = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": user_obj.reset_token, "new_password": "ResetPassword99!"},
+    )
+    assert rst.status_code == 200
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"username": user_obj.username, "password": "ResetPassword99!"},
+        ).status_code
+        == 200
+    )
+
+    # Admin routes, DB Explorer, weight_kg + storage_requirement, and /locations redirect
+    admin_csrf = login_and_get_csrf(client, "admin", "AdminPass123!")
+    prod_res = client.post(
+        "/api/v1/products",
+        headers={"X-CSRF-Token": admin_csrf},
+        json={
+            "sku": "SKU-MAG-9901",
+            "name": "Zero-G Flux Isolator Unit",
+            "category": "Containment",
+            "sub_category": "Specialized Hardware",
+            "weight_kg": "18.50",
+            "storage_requirement": "Magnetic Shielded Cell",
+            "unit_price": "1250.00",
+            "cost_price": "800.00",
+            "current_stock": 14,
+            "reorder_point": 5,
+        },
+    )
+    assert prod_res.status_code == 201, prod_res.text
+    assert float(prod_res.json()["weight_kg"]) == 18.5
+    assert prod_res.json()["storage_requirement"] == "Magnetic Shielded Cell"
+
+    inv_filtered = client.get("/inventory?storage_requirement=Magnetic+Shielded+Cell")
+    assert inv_filtered.status_code == 200
+    assert "Zero-G Flux Isolator Unit" in inv_filtered.text
+
+    loc_res = client.get("/locations", follow_redirects=False)
+    assert loc_res.status_code == 302
+    assert loc_res.headers["location"] == "/warehouses"
+
+    admin_res = client.get("/admin")
+    assert admin_res.status_code == 200
+    assert "Database Explorer" in admin_res.text

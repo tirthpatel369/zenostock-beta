@@ -252,14 +252,16 @@
     if (!listEl) return;
 
     const navLinks = [
-      { label: "Operations Dashboard", hint: "KPIs & Charts", href: "/dashboard", icon: "layout-dashboard" },
-      { label: "Inventory Catalog", hint: "SKUs & Stock Levels", href: "/inventory", icon: "boxes" },
+      { label: "Dashboard Overview", hint: "KPIs & Alert Center", href: "/dashboard", icon: "layout-dashboard" },
+      { label: "Product Catalog", hint: "SKUs, Weights & Storage", href: "/inventory", icon: "boxes" },
       { label: "Low Stock Alerts", hint: "Filtered Catalog", href: "/inventory?low_stock=true", icon: "alert-triangle" },
-      { label: "Stock Movements Ledger", hint: "Audit Trail", href: "/movements", icon: "arrow-left-right" },
-      { label: "Suppliers & Vendors", hint: "Vendor Profiles", href: "/suppliers", icon: "truck" },
-      { label: "Orders & GST Bills", hint: "Inbound & Outbound", href: "/orders", icon: "clipboard-list" },
-      { label: "Reports & Export Center", hint: "Excel .xlsx & PDF", href: "/reports", icon: "bar-chart-3" },
+      { label: "Stock Transactions", hint: "Receiving, Dispatch & Transfers", href: "/movements", icon: "arrow-left-right" },
+      { label: "Purchasing & Vendors", hint: "Vendor Profiles & POs", href: "/suppliers", icon: "truck" },
+      { label: "Orders & GST Bills", hint: "POs & Sales Fulfillment", href: "/orders", icon: "clipboard-list" },
+      { label: "Locations & Zones", hint: "Warehouses & Capacity", href: "/warehouses", icon: "warehouse" },
+      { label: "Reporting & Analytics", hint: "Excel .xlsx & PDF", href: "/reports", icon: "bar-chart-3" },
       { label: "Product Brochure", hint: "Printable Catalog", href: "/brochure", icon: "book-open" },
+      { label: "Help & Support", hint: "Docs & Tickets", href: "/support", icon: "life-buoy" },
     ];
     if (document.body.dataset.isAdmin === "true") {
       navLinks.push({ label: "System Administration", hint: "Users, Settings, Backup", href: "/admin", icon: "shield" });

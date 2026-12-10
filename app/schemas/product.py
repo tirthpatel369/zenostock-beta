@@ -18,6 +18,8 @@ class ProductCreate(BaseModel):
     gst_rate: Decimal = Field(default=Decimal("18.00"), ge=Decimal("0.00"), le=Decimal("28.00"), decimal_places=2)
     batch_number: str = Field(default="BATCH-2026-01", min_length=2, max_length=64)
     warehouse_bin: str = Field(default="WH-AMD-A1", min_length=2, max_length=80)
+    weight_kg: Decimal = Field(default=Decimal("1.00"), ge=Decimal("0.00"), decimal_places=2)
+    storage_requirement: str = Field(default="Standard Shelf", min_length=2, max_length=64)
     unit_price: Decimal = Field(..., ge=Decimal("0.00"), decimal_places=2)
     cost_price: Decimal = Field(..., ge=Decimal("0.00"), decimal_places=2)
     reorder_point: int = Field(default=10, ge=0)
@@ -55,6 +57,8 @@ class ProductUpdate(BaseModel):
     gst_rate: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("28.00"), decimal_places=2)
     batch_number: str | None = Field(default=None, min_length=2, max_length=64)
     warehouse_bin: str | None = Field(default=None, min_length=2, max_length=80)
+    weight_kg: Decimal | None = Field(default=None, ge=Decimal("0.00"), decimal_places=2)
+    storage_requirement: str | None = Field(default=None, min_length=2, max_length=64)
     unit_price: Decimal | None = Field(default=None, ge=Decimal("0.00"), decimal_places=2)
     cost_price: Decimal | None = Field(default=None, ge=Decimal("0.00"), decimal_places=2)
     reorder_point: int | None = Field(default=None, ge=0)
@@ -81,6 +85,8 @@ class ProductOut(BaseModel):
     gst_rate: Decimal
     batch_number: str
     warehouse_bin: str
+    weight_kg: Decimal = Decimal("1.00")
+    storage_requirement: str = "Standard Shelf"
     unit_price: Decimal
     cost_price: Decimal
     reorder_point: int

@@ -4,28 +4,48 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Product Brochure — {{ app_name }}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ["'Plus Jakarta Sans'", "Inter", "sans-serif"],
+            sans: ["Inter", "system-ui", "sans-serif"],
+            mono: ["'JetBrains Mono'", "monospace"],
+          },
+        },
+      },
+    };
+  </script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.3/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans antialiased">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 print:hidden">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <a href="{% if user %}/dashboard{% else %}/{% endif %}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+<body class="bg-white text-slate-900 font-sans antialiased">
+  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 print:hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <a href="{% if user %}/dashboard{% else %}/{% endif %}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
           <span>Back</span>
         </a>
-        <span class="font-extrabold text-base">Zeno<span class="text-rose-600">Stock</span> Product Brochure</span>
+        <div class="flex items-center gap-2">
+          <img src="/static/images/favicon.svg" alt="ZenoStock Mark" class="w-7 h-7" />
+          <span class="font-display font-extrabold text-base tracking-tight text-slate-900">Zeno<span class="text-[#E11D48]">Stock</span> <span class="font-medium text-slate-500">Product Catalog</span></span>
+        </div>
       </div>
+
       <div class="flex items-center gap-2">
-        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold">
+        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold transition">
           <i data-lucide="printer" class="w-3.5 h-3.5"></i>
           <span>Print</span>
         </button>
-        <button type="button" onclick="downloadBrochurePdf()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm">
+        <button type="button" onclick="downloadBrochurePdf()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0B0F19] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
           <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
           <span>Download PDF Brochure</span>
         </button>
@@ -33,91 +53,137 @@
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto p-6 sm:p-10">
-    <!-- Brochure Cover Banner -->
-    <div class="rounded-2xl bg-gradient-to-r from-[#FDE8E1] via-amber-50 to-white border border-rose-200 p-8 mb-8 shadow-sm">
-      <div class="flex flex-wrap items-center justify-between gap-6">
-        <div>
-          <span class="inline-block px-3 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold uppercase tracking-wider mb-3">2026 Official Catalog &amp; Price List</span>
-          <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">{{ company_name }}</h1>
-          <p class="text-sm text-slate-600 mt-1">GSTIN: <span class="font-mono font-semibold">{{ company_gstin }}</span> &middot; Ready-to-dispatch warehouse SKUs with batch &amp; HSN verification</p>
-        </div>
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+    <!-- Unified Pure-White Editorial Catalog Banner -->
+    <div class="rounded-2xl bg-white border border-slate-200 p-7 sm:p-8 shadow-xs flex flex-wrap items-center justify-between gap-6">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-[11px] font-semibold uppercase tracking-wider">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#0F766E]"></span>
+          <span>2026 Enterprise Product Directory</span>
+        </span>
+        <h1 class="font-display text-3xl font-extrabold text-slate-950 tracking-tight">{{ company_name }}</h1>
+        <p class="text-xs text-slate-500">GSTIN <span class="font-mono font-semibold text-slate-800">{{ company_gstin }}</span> &middot; Live SKU specs, storage zones, weight &amp; HSN verification</p>
+      </div>
+      <div class="flex items-center gap-6">
         <div class="text-right">
-          <div class="text-xs text-slate-500">Catalog Items</div>
-          <div class="text-3xl font-extrabold font-mono text-slate-900">{{ products|length }}</div>
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Active SKUs</div>
+          <div class="text-3xl font-extrabold font-display tabular-nums text-slate-950">{{ products|length }}</div>
         </div>
       </div>
     </div>
 
-    <!-- Product Cards Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- Clean Category Filter Pills -->
+    <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+        <button type="button" onclick="filterBrochure('all', this)" class="b-cat px-3.5 py-1.5 rounded-full bg-slate-900 text-white transition">All Categories</button>
+        {% set cats = products | map(attribute='category') | unique | list %}
+        {% for c in cats %}
+        <button type="button" onclick="filterBrochure('{{ c }}', this)" class="b-cat px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition">{{ c }}</button>
+        {% endfor %}
+      </div>
+      <input id="b-search" type="text" oninput="searchBrochure()" placeholder="Filter by SKU or product name..."
+        class="px-3.5 py-1.5 rounded-lg border border-slate-300 text-xs w-60 focus:border-slate-900 outline-none" />
+    </div>
+
+    <!-- Properly Aligned Product Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       {% for p in products %}
-      <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="font-mono text-xs px-2.5 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold">{{ p.sku }}</span>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700">{{ p.category }} &middot; {{ p.sub_category }}</span>
+      <article class="b-card bg-white rounded-2xl border border-slate-200 p-6 hover:border-slate-400 transition-all duration-200 flex flex-col justify-between"
+        data-cat="{{ p.category }}" data-search="{{ (p.sku ~ ' ' ~ p.name ~ ' ' ~ p.category)|lower }}">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-900 font-semibold whitespace-nowrap">{{ p.sku }}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 whitespace-nowrap">{{ p.category }}</span>
           </div>
-          <h2 class="text-lg font-bold text-slate-900">{{ p.name }}</h2>
-          <p class="text-xs text-slate-600 mt-1 leading-relaxed">{{ p.description or "Industrial-grade inventory SKU stocked for immediate fulfillment." }}</p>
+          <h2 class="font-display text-base font-bold text-slate-950 leading-snug">{{ p.name }}</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">{{ p.description or "Enterprise-grade inventory item stocked for dispatch." }}</p>
+          <div class="flex flex-wrap gap-2 pt-1 text-[11px] text-slate-500">
+            <span class="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono">{{ p.storage_requirement }}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono">{{ p.weight_kg }} kg</span>
+            <span class="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono">{{ p.warehouse_bin }}</span>
+          </div>
         </div>
 
-        <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-3 gap-3 text-xs">
+        <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-3 gap-2 text-xs items-end">
           <div>
-            <div class="text-slate-400">Unit MRP</div>
-            <div class="font-mono font-bold text-base text-slate-900">{{ p.unit_price | money(currency_symbol) }}</div>
+            <div class="text-[11px] text-slate-400">Unit MRP</div>
+            <div class="font-mono font-bold text-sm text-slate-950 tabular-nums">{{ p.unit_price | money(currency_symbol) }}</div>
           </div>
           <div>
-            <div class="text-slate-400">HSN / GST</div>
+            <div class="text-[11px] text-slate-400">HSN / GST</div>
             <div class="font-mono font-semibold text-slate-700">{{ p.hsn_code }} ({{ "%.0f"|format(p.gst_rate) }}%)</div>
           </div>
           <div class="text-right">
-            <div class="text-slate-400">Availability</div>
-            <div class="font-mono font-semibold {% if p.current_stock > 0 %}text-emerald-700{% else %}text-rose-600{% endif %}">
-              {{ p.current_stock }} in stock
+            <div class="text-[11px] text-slate-400">Stock</div>
+            <div class="font-mono font-bold {% if p.current_stock > 0 %}text-emerald-700{% else %}text-rose-600{% endif %}">
+              {{ p.current_stock }} qty
             </div>
           </div>
         </div>
-      </div>
+      </article>
       {% endfor %}
     </div>
   </main>
 
   <script>
-    function downloadBrochurePdf() {
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      doc.setFillColor(253, 232, 225);
-      doc.rect(0, 0, 210, 34, "F");
-      doc.setFontSize(18);
-      doc.setTextColor(15, 23, 42);
-      doc.text({{ company_name | tojson }} + " — Product Brochure", 14, 16);
-      doc.setFontSize(9);
-      doc.text("GSTIN: " + {{ company_gstin | tojson }} + " | Currency: " + {{ currency_code | tojson }}, 14, 24);
-
-      const rows = [
-        {% for p in products %}
-        [
-          {{ p.sku | tojson }},
-          {{ p.name | tojson }},
-          {{ (p.category ~ " / " ~ p.sub_category) | tojson }},
-          {{ p.hsn_code | tojson }},
-          {{ ("%.0f%%"|format(p.gst_rate)) | tojson }},
-          {{ currency_code | tojson }} + " " + {{ ("%.2f"|format(p.unit_price)) | tojson }},
-          {{ p.current_stock }}
-        ]{% if not loop.last %},{% endif %}
-        {% endfor %}
-      ];
-
-      doc.autoTable({
-        startY: 40,
-        head: [["SKU", "Product Name", "Category / Type", "HSN", "GST", "Unit Price", "Stock"]],
-        body: rows,
-        theme: "grid",
-        headStyles: { fillColor: [239, 68, 68] },
-        styles: { fontSize: 8 },
+    let activeCat = "all";
+    function filterBrochure(cat, btn) {
+      activeCat = cat;
+      document.querySelectorAll(".b-cat").forEach(b => {
+        b.className = "b-cat px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
       });
-      doc.save("zenostock-product-brochure.pdf");
+      if (btn) btn.className = "b-cat px-3.5 py-1.5 rounded-full bg-slate-900 text-white transition";
+      searchBrochure();
+    }
+
+    function searchBrochure() {
+      const q = (document.getElementById("b-search").value || "").trim().toLowerCase();
+      document.querySelectorAll(".b-card").forEach(card => {
+        const okCat = activeCat === "all" || card.dataset.cat === activeCat;
+        const okQ = !q || card.dataset.search.includes(q);
+        card.classList.toggle("hidden", !(okCat && okQ));
+      });
+    }
+
+    function downloadBrochurePdf() {
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+        doc.setFillColor(11, 15, 25);
+        doc.rect(0, 0, 210, 30, "F");
+        doc.setFontSize(16);
+        doc.setTextColor(255, 255, 255);
+        doc.text({{ company_name | tojson }} + " — Product Catalog", 14, 14);
+        doc.setFontSize(9);
+        doc.setTextColor(203, 213, 225);
+        doc.text("GSTIN: " + {{ company_gstin | tojson }} + " | Currency: " + {{ currency_code | tojson }}, 14, 22);
+
+        const rows = [
+          {% for p in products %}
+          [
+            {{ p.sku | tojson }},
+            {{ p.name | tojson }},
+            {{ (p.category ~ " / " ~ p.storage_requirement) | tojson }},
+            {{ p.hsn_code | tojson }},
+            {{ ("%.0f%%"|format(p.gst_rate)) | tojson }},
+            {{ currency_code | tojson }} + " " + {{ ("%.2f"|format(p.unit_price)) | tojson }},
+            {{ p.current_stock }}
+          ]{% if not loop.last %},{% endif %}
+          {% endfor %}
+        ];
+
+        doc.autoTable({
+          startY: 36,
+          head: [["SKU", "Product Name", "Category / Storage", "HSN", "GST", "Unit Price", "Stock"]],
+          body: rows,
+          theme: "grid",
+          headStyles: { fillColor: [11, 15, 25] },
+          styles: { fontSize: 8 },
+        });
+        doc.save("zenostock-product-brochure.pdf");
+      } catch (err) {
+        alert("Unable to generate PDF: " + err.message);
+      }
     }
     if (window.lucide) window.lucide.createIcons();
   </script>

@@ -10,12 +10,15 @@ from app.db.session import get_db
 from app.models.user import PRIVILEGED_ADMIN_ROLES, User, UserRole
 from app.schemas.auth import (
     ChangePasswordRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     TotpVerifyRequest,
     UserCreate,
     UserOut,
     UserUpdate,
+    VerifyEmailRequest,
 )
 from app.services import auth_service
 
@@ -79,11 +82,50 @@ def register(
         path="/",
     )
     return {
-        "message": "Account registered successfully.",
+        "message": "Account registered successfully. Please verify your email.",
         "csrf_token": csrf_token,
         "redirect_to": "/portal" if user.role == UserRole.CUSTOMER else "/dashboard",
+        "verification_pending": not user.email_verified,
+        "verification_token": user.verification_token,
         "user": UserOut.model_validate(user),
     }
+
+
+@router.post("/auth/verify-email")
+def verify_email(
+    payload: VerifyEmailRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict:
+    user = auth_service.verify_user_email_token(db, token=payload.token, ip_address=get_client_ip(request))
+    return {"message": "Email verified successfully.", "email": user.email}
+
+
+@router.post("/auth/forgot-password")
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict:
+    auth_service.create_password_reset_token(db, email=payload.email, ip_address=get_client_ip(request))
+    return {
+        "message": "If an account exists for that email, a password reset token has been generated. Contact your administrator or enter your reset token below.",
+    }
+
+
+@router.post("/auth/reset-password")
+def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict:
+    auth_service.complete_password_reset(
+        db,
+        token=payload.token,
+        new_password=payload.new_password,
+        ip_address=get_client_ip(request),
+    )
+    return {"message": "Password reset complete. You may now sign in."}
 
 
 @router.post("/auth/logout")

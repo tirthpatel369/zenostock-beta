@@ -45,19 +45,39 @@
 </div>
 <div id="qr-scan-result" class="hidden mb-6 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-800 text-xs flex flex-wrap items-center justify-between gap-3"></div>
 
-<!-- Warehouse Cards -->
+<!-- Warehouse Zone Layout & Capacity Tracker Cards -->
 <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
   {% for w in warehouses %}
+  {% set ns = namespace(used=0) %}
+  {% for ws in warehouse_stocks if ws.warehouse_id == w.id %}
+    {% set ns.used = ns.used + ws.quantity %}
+  {% endfor %}
+  {% set cap = w.capacity_units or 1000 %}
+  {% set util_pct = ((ns.used / cap) * 100)|round(1) if cap > 0 else 0 %}
+  {% set ztype = w.zone_type or "Standard Shelves" %}
   <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
     <div class="flex items-start justify-between gap-2">
       <div>
-        <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-200">{{ w.code }}</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-200">{{ w.code }}</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold {% if 'Anchored' in ztype or 'Magnetic' in ztype %}bg-amber-50 text-amber-800 border border-amber-200{% elif 'Climate' in ztype %}bg-sky-50 text-sky-700 border border-sky-200{% else %}bg-slate-100 text-slate-700{% endif %}">{{ ztype }}</span>
+        </div>
         <h3 class="font-display font-bold text-sm text-slate-900 dark:text-white mt-2">{{ w.name }}</h3>
         <p class="text-xs text-slate-500">{{ w.city }}</p>
       </div>
       {{ badge("Active" if w.is_active else "Inactive", "success" if w.is_active else "neutral") }}
     </div>
     <p class="text-xs text-slate-500 truncate">{{ w.address or "No address specified" }}</p>
+    <!-- Bin Capacity Utilization Tracker -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-[11px]">
+        <span class="text-slate-500">Bin Capacity Utilization</span>
+        <span class="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{{ ns.used }} / {{ cap }} units ({{ util_pct }}%)</span>
+      </div>
+      <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+        <div class="h-full rounded-full {% if util_pct >= 85 %}bg-rose-500{% elif util_pct >= 60 %}bg-amber-500{% else %}bg-indigo-600{% endif %}" style="width: {{ [util_pct, 100]|min }}%"></div>
+      </div>
+    </div>
     <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
       <span class="text-slate-500">Manager: <strong class="text-slate-800 dark:text-slate-200">{{ w.manager.full_name if w.manager else "Unassigned" }}</strong></span>
       {% if is_manager_or_admin %}

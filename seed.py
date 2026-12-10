@@ -7,6 +7,7 @@ Seeds:
 - Sample stock movements, Purchase Order, Sales Order, and default System Settings
 """
 
+from datetime import timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -98,6 +99,14 @@ def seed_database(db: Session) -> dict[str, int]:
             "address": "890 Harbor Blvd, Seattle, WA 98101",
             "payment_terms": "Net 45",
         },
+        {
+            "vendor_name": "Bharat Industrial Automation",
+            "contact_person": "Vikram Mehta",
+            "email": "orders@bharatind.example.com",
+            "phone": "+91-79-2658-4410",
+            "address": "Plot 44, GIDC Phase II, Ahmedabad, Gujarat 382445",
+            "payment_terms": "Net 30",
+        },
     ]
     suppliers_by_name: dict[str, Supplier] = {}
     for sup_data in demo_suppliers:
@@ -115,6 +124,7 @@ def seed_database(db: Session) -> dict[str, int]:
 
     sup_apex = suppliers_by_name["Apex Electronics Supply"]
     sup_nordic = suppliers_by_name["Nordic Logistics & Packaging"]
+    sup_bharat = suppliers_by_name["Bharat Industrial Automation"]
 
     demo_products = [
         {
@@ -127,6 +137,8 @@ def seed_database(db: Session) -> dict[str, int]:
             "gst_rate": Decimal("18.00"),
             "batch_number": "BATCH-2026-S1",
             "warehouse_bin": "WH-AMD-A1",
+            "weight_kg": Decimal("0.35"),
+            "storage_requirement": "Standard Shelf",
             "unit_price": Decimal("4490.00"),
             "cost_price": Decimal("2850.00"),
             "reorder_point": 15,
@@ -144,6 +156,8 @@ def seed_database(db: Session) -> dict[str, int]:
             "gst_rate": Decimal("18.00"),
             "batch_number": "BATCH-2026-P2",
             "warehouse_bin": "WH-AMD-A2",
+            "weight_kg": Decimal("2.40"),
+            "storage_requirement": "Standard Shelf",
             "unit_price": Decimal("7990.00"),
             "cost_price": Decimal("5200.00"),
             "reorder_point": 12,
@@ -161,6 +175,8 @@ def seed_database(db: Session) -> dict[str, int]:
             "gst_rate": Decimal("12.00"),
             "batch_number": "BATCH-2026-C1",
             "warehouse_bin": "WH-SUR-B4",
+            "weight_kg": Decimal("14.50"),
+            "storage_requirement": "Standard Shelf",
             "unit_price": Decimal("1850.00"),
             "cost_price": Decimal("1120.00"),
             "reorder_point": 25,
@@ -178,12 +194,14 @@ def seed_database(db: Session) -> dict[str, int]:
             "gst_rate": Decimal("18.00"),
             "batch_number": "BATCH-2026-N1",
             "warehouse_bin": "WH-AMD-C1",
+            "weight_kg": Decimal("4.10"),
+            "storage_requirement": "Magnetic Shielded Cell",
             "unit_price": Decimal("16500.00"),
             "cost_price": Decimal("11400.00"),
             "reorder_point": 8,
             "current_stock": 4,
             "primary_supplier_id": sup_apex.id,
-            "secondary_supplier_id": None,
+            "secondary_supplier_id": sup_bharat.id,
         },
         {
             "sku": "SKU-SAF-4001",
@@ -195,11 +213,146 @@ def seed_database(db: Session) -> dict[str, int]:
             "gst_rate": Decimal("5.00"),
             "batch_number": "BATCH-2026-V3",
             "warehouse_bin": "WH-SUR-D2",
+            "weight_kg": Decimal("0.28"),
+            "storage_requirement": "Standard Shelf",
             "unit_price": Decimal("490.00"),
             "cost_price": Decimal("260.00"),
             "reorder_point": 30,
             "current_stock": 75,
             "primary_supplier_id": sup_nordic.id,
+            "secondary_supplier_id": None,
+        },
+        {
+            "sku": "SKU-OFC-5001",
+            "name": "Enterprise Inventory Tablet (11-inch Rugged)",
+            "description": "Drop-resistant warehouse tablet with Wi-Fi 6 and QR camera",
+            "category": "Electronics",
+            "sub_category": "Mobile Devices",
+            "hsn_code": "84713090",
+            "gst_rate": Decimal("18.00"),
+            "batch_number": "BATCH-2026-T1",
+            "warehouse_bin": "WH-BLR-A3",
+            "weight_kg": Decimal("0.68"),
+            "storage_requirement": "Anchored Containment",
+            "unit_price": Decimal("24500.00"),
+            "cost_price": Decimal("17800.00"),
+            "reorder_point": 10,
+            "current_stock": 22,
+            "primary_supplier_id": sup_apex.id,
+            "secondary_supplier_id": sup_bharat.id,
+        },
+        {
+            "sku": "SKU-LOG-6001",
+            "name": "Hydraulic Steel Pallet Jack (2500 kg)",
+            "description": "Heavy-duty polyurethane wheel warehouse pallet truck",
+            "category": "Logistics",
+            "sub_category": "Heavy Equipment",
+            "hsn_code": "84279000",
+            "gst_rate": Decimal("18.00"),
+            "batch_number": "BATCH-2026-H1",
+            "warehouse_bin": "WH-AMD-F1",
+            "weight_kg": Decimal("68.00"),
+            "storage_requirement": "Anchored Containment",
+            "unit_price": Decimal("22800.00"),
+            "cost_price": Decimal("16200.00"),
+            "reorder_point": 4,
+            "current_stock": 9,
+            "primary_supplier_id": sup_bharat.id,
+            "secondary_supplier_id": None,
+        },
+        {
+            "sku": "SKU-PKG-2002",
+            "name": "Direct Thermal Barcode Rolls (1000 Labels/Roll)",
+            "description": "Weatherproof adhesive 4x2 inch SKU & QR shelf label rolls",
+            "category": "Packaging",
+            "sub_category": "Consumables",
+            "hsn_code": "48211020",
+            "gst_rate": Decimal("12.00"),
+            "batch_number": "BATCH-2026-L4",
+            "warehouse_bin": "WH-SUR-B1",
+            "weight_kg": Decimal("0.90"),
+            "storage_requirement": "Standard Shelf",
+            "unit_price": Decimal("650.00"),
+            "cost_price": Decimal("380.00"),
+            "reorder_point": 20,
+            "current_stock": 85,
+            "primary_supplier_id": sup_nordic.id,
+            "secondary_supplier_id": None,
+        },
+        {
+            "sku": "SKU-ELC-1003",
+            "name": "Precision IoT Cold-Chain Temp Sensor",
+            "description": "Bluetooth & LoRaWAN telemetry node for climate storage zones",
+            "category": "Electronics",
+            "sub_category": "Telemetry",
+            "hsn_code": "90251990",
+            "gst_rate": Decimal("18.00"),
+            "batch_number": "BATCH-2026-C3",
+            "warehouse_bin": "WH-BOM-T2",
+            "weight_kg": Decimal("0.18"),
+            "storage_requirement": "Climate Controlled",
+            "unit_price": Decimal("5400.00"),
+            "cost_price": Decimal("3400.00"),
+            "reorder_point": 12,
+            "current_stock": 5,
+            "primary_supplier_id": sup_bharat.id,
+            "secondary_supplier_id": sup_apex.id,
+        },
+        {
+            "sku": "SKU-LOG-6002",
+            "name": "ESD Anti-Static Component Crates (Set of 10)",
+            "description": "Conductive stackable storage bins for sensitive electronics",
+            "category": "Logistics",
+            "sub_category": "Storage Bins",
+            "hsn_code": "39231090",
+            "gst_rate": Decimal("18.00"),
+            "batch_number": "BATCH-2026-E2",
+            "warehouse_bin": "WH-BLR-C2",
+            "weight_kg": Decimal("8.20"),
+            "storage_requirement": "Magnetic Shielded Cell",
+            "unit_price": Decimal("4200.00"),
+            "cost_price": Decimal("2750.00"),
+            "reorder_point": 10,
+            "current_stock": 34,
+            "primary_supplier_id": sup_bharat.id,
+            "secondary_supplier_id": sup_nordic.id,
+        },
+        {
+            "sku": "SKU-SAF-4002",
+            "name": "Steel Toe Safety Work Boots (Pair)",
+            "description": "Oil-resistant anti-slip warehouse safety footwear",
+            "category": "Safety Gear",
+            "sub_category": "PPE Equipment",
+            "hsn_code": "64034000",
+            "gst_rate": Decimal("12.00"),
+            "batch_number": "BATCH-2026-B1",
+            "warehouse_bin": "WH-SUR-D4",
+            "weight_kg": Decimal("1.45"),
+            "storage_requirement": "Standard Shelf",
+            "unit_price": Decimal("2190.00"),
+            "cost_price": Decimal("1350.00"),
+            "reorder_point": 15,
+            "current_stock": 28,
+            "primary_supplier_id": sup_bharat.id,
+            "secondary_supplier_id": None,
+        },
+        {
+            "sku": "SKU-NET-3002",
+            "name": "Dual-Band Ceiling Access Point (Wi-Fi 6)",
+            "description": "Long-range enterprise warehouse wireless access point",
+            "category": "Networking",
+            "sub_category": "Enterprise Equipment",
+            "hsn_code": "85176290",
+            "gst_rate": Decimal("18.00"),
+            "batch_number": "BATCH-2026-W6",
+            "warehouse_bin": "WH-AMD-C3",
+            "weight_kg": Decimal("1.10"),
+            "storage_requirement": "Standard Shelf",
+            "unit_price": Decimal("11200.00"),
+            "cost_price": Decimal("7600.00"),
+            "reorder_point": 8,
+            "current_stock": 14,
+            "primary_supplier_id": sup_apex.id,
             "secondary_supplier_id": None,
         },
     ]
@@ -235,11 +388,13 @@ def seed_database(db: Session) -> dict[str, int]:
 
     # Seed multi-warehouse hubs & stock distribution
     wh_defs = [
-        ("WH-AMD", "Ahmedabad Central Hub", "Ahmedabad", "Plot 18, GIDC Sanand, Ahmedabad, Gujarat 382110"),
-        ("WH-SUR", "Surat Regional Hub", "Surat", "Bldg 4, Sachin Logistics Park, Surat, Gujarat 394230"),
+        ("WH-AMD", "Ahmedabad Central Hub", "Ahmedabad", "Plot 18, GIDC Sanand, Ahmedabad, Gujarat 382110", "Standard Shelves", 1500),
+        ("WH-SUR", "Surat Regional Hub", "Surat", "Bldg 4, Sachin Logistics Park, Surat, Gujarat 394230", "Standard Shelves", 1200),
+        ("WH-BOM", "Mumbai Cold & Anchored Vault", "Mumbai", "Unit 9, Bhiwandi Smart Hub, Maharashtra 421302", "Anchored Containment", 600),
+        ("WH-BLR", "Bengaluru Tech Fulfillment Zone", "Bengaluru", "Whitefield Industrial Corridor, Karnataka 560066", "Magnetic Shielded Cell", 800),
     ]
     warehouses_by_code: dict[str, Warehouse] = {}
-    for code, name, city, addr in wh_defs:
+    for code, name, city, addr, ztype, cap in wh_defs:
         wh = db.scalar(select(Warehouse).where(Warehouse.code == code))
         if wh is None:
             wh = Warehouse(
@@ -248,18 +403,27 @@ def seed_database(db: Session) -> dict[str, int]:
                 name=name,
                 city=city,
                 address=addr,
+                zone_type=ztype,
+                capacity_units=cap,
                 manager_id=manager_user.id,
                 is_active=True,
             )
             db.add(wh)
             db.flush()
             created_counts["warehouses"] += 1
+        else:
+            wh.zone_type = ztype
+            wh.capacity_units = cap
         warehouses_by_code[code] = wh
 
     for sku, prod in products_by_sku.items():
         has_wh_stock = db.scalar(select(WarehouseStock.id).where(WarehouseStock.product_id == prod.id))
         if has_wh_stock is None and prod.current_stock >= 0:
-            wh_code = "WH-SUR" if str(prod.warehouse_bin).startswith("WH-SUR") else "WH-AMD"
+            wh_code = "WH-AMD"
+            for candidate in ("WH-SUR", "WH-BOM", "WH-BLR"):
+                if str(prod.warehouse_bin).startswith(candidate):
+                    wh_code = candidate
+                    break
             db.add(
                 WarehouseStock(
                     warehouse_id=warehouses_by_code[wh_code].id,
@@ -269,104 +433,100 @@ def seed_database(db: Session) -> dict[str, int]:
                 )
             )
 
-    po_count = db.scalar(select(func.count(PurchaseOrder.id))) or 0
-    if po_count == 0:
-        scanner = products_by_sku["SKU-ELC-1001"]
-        boxes = products_by_sku["SKU-PKG-2001"]
-        po = PurchaseOrder(
-            po_number="PO-SEED-0001",
-            supplier_id=sup_apex.id,
-            created_by_id=users_by_name["staff"].id,
-            approved_by_id=manager_user.id,
-            status=PurchaseOrderStatus.RECEIVED,
-            notes="Initial quarterly replenishment",
-            total_amount=(scanner.cost_price * 20) + (boxes.cost_price * 30),
-            ordered_at=utc_now(),
-            received_at=utc_now(),
-        )
-        db.add(po)
-        db.flush()
-        db.add(
-            PurchaseOrderItem(
-                purchase_order_id=po.id,
-                product_id=scanner.id,
-                quantity_ordered=20,
-                quantity_received=20,
-                unit_cost=scanner.cost_price,
+    # Seed historical multi-month Purchase Orders & Sales Orders so analytics charts populate across months
+    now = utc_now()
+    historical_po_specs = [
+        ("PO-SEED-0001", 0, "SKU-ELC-1001", 20, "SKU-PKG-2001", 30, sup_apex.id),
+        ("PO-HIST-2611", 32, "SKU-OFC-5001", 8, "SKU-NET-3002", 10, sup_apex.id),
+        ("PO-HIST-2610", 63, "SKU-LOG-6001", 5, "SKU-PKG-2002", 40, sup_bharat.id),
+        ("PO-HIST-2609", 94, "SKU-SAF-4002", 20, "SKU-LOG-6002", 12, sup_nordic.id),
+        ("PO-HIST-2608", 125, "SKU-ELC-1003", 10, "SKU-ELC-1002", 8, sup_bharat.id),
+    ]
+    for po_num, days_ago, sku_a, qty_a, sku_b, qty_b, sup_id in historical_po_specs:
+        if db.scalar(select(PurchaseOrder.id).where(PurchaseOrder.po_number == po_num)) is None:
+            pa = products_by_sku[sku_a]
+            pb = products_by_sku[sku_b]
+            dt = now - timedelta(days=days_ago)
+            po = PurchaseOrder(
+                po_number=po_num,
+                supplier_id=sup_id,
+                created_by_id=users_by_name["staff"].id,
+                approved_by_id=manager_user.id,
+                status=PurchaseOrderStatus.RECEIVED,
+                notes="Scheduled inventory replenishment",
+                total_amount=(pa.cost_price * qty_a) + (pb.cost_price * qty_b),
+                ordered_at=dt,
+                received_at=dt,
+                created_at=dt,
             )
-        )
-        db.add(
-            PurchaseOrderItem(
-                purchase_order_id=po.id,
-                product_id=boxes.id,
-                quantity_ordered=30,
-                quantity_received=30,
-                unit_cost=boxes.cost_price,
-            )
-        )
-        created_counts["orders"] += 1
+            db.add(po)
+            db.flush()
+            db.add(PurchaseOrderItem(purchase_order_id=po.id, product_id=pa.id, quantity_ordered=qty_a, quantity_received=qty_a, unit_cost=pa.cost_price))
+            db.add(PurchaseOrderItem(purchase_order_id=po.id, product_id=pb.id, quantity_ordered=qty_b, quantity_received=qty_b, unit_cost=pb.cost_price))
+            created_counts["orders"] += 1
 
-    so_count = db.scalar(select(func.count(SalesOrder.id))) or 0
-    if so_count == 0:
-        scanner = products_by_sku["SKU-ELC-1001"]
-        vest = products_by_sku["SKU-SAF-4001"]
-        so = SalesOrder(
-            so_number="SO-SEED-0001",
-            customer_name="Pacific Fulfillment Co.",
-            customer_email="receiving@pacificfulfill.example.com",
-            shipping_address="1200 Dockside Ave, Portland, OR 97209",
-            created_by_id=users_by_name["staff"].id,
-            approved_by_id=manager_user.id,
-            status=SalesOrderStatus.DELIVERED,
-            notes="Priority warehouse rollout",
-            total_amount=(scanner.unit_price * 12) + (vest.unit_price * 25),
-            processed_at=utc_now(),
-            shipped_at=utc_now(),
-            delivered_at=utc_now(),
-        )
-        db.add(so)
-        db.flush()
-        db.add(
-            SalesOrderItem(
-                sales_order_id=so.id,
-                product_id=scanner.id,
-                quantity=12,
-                unit_price=scanner.unit_price,
+    historical_so_specs = [
+        ("SO-SEED-0001", 0, "Pacific Fulfillment Co.", "SKU-ELC-1001", 12, "SKU-SAF-4001", 25),
+        ("SO-HIST-2611", 31, "Reliance Retail Logistics", "SKU-OFC-5001", 7, "SKU-NET-3002", 6),
+        ("SO-HIST-2610", 62, "Western Freight Supply", "SKU-LOG-6001", 4, "SKU-PKG-2001", 35),
+        ("SO-HIST-2609", 93, "Gujarat Pharma Coldchain", "SKU-ELC-1003", 9, "SKU-LOG-6002", 14),
+        ("SO-HIST-2608", 124, "Deccan Distribution Hub", "SKU-SAF-4002", 18, "SKU-ELC-1002", 7),
+    ]
+    for so_num, days_ago, cust, sku_a, qty_a, sku_b, qty_b in historical_so_specs:
+        if db.scalar(select(SalesOrder.id).where(SalesOrder.so_number == so_num)) is None:
+            pa = products_by_sku[sku_a]
+            pb = products_by_sku[sku_b]
+            dt = now - timedelta(days=days_ago)
+            so = SalesOrder(
+                so_number=so_num,
+                customer_name=cust,
+                customer_email=f"orders@{cust.split()[0].lower()}.example.com",
+                shipping_address="Industrial Estate, Ahmedabad, Gujarat 380015",
+                created_by_id=users_by_name["staff"].id,
+                approved_by_id=manager_user.id,
+                status=SalesOrderStatus.DELIVERED,
+                notes="Commercial fulfillment order",
+                total_amount=(pa.unit_price * qty_a) + (pb.unit_price * qty_b),
+                processed_at=dt,
+                shipped_at=dt,
+                delivered_at=dt,
+                created_at=dt,
             )
-        )
-        db.add(
-            SalesOrderItem(
-                sales_order_id=so.id,
-                product_id=vest.id,
-                quantity=25,
-                unit_price=vest.unit_price,
-            )
-        )
-        db.add(
-            StockMovement(
-                product_id=scanner.id,
-                user_id=manager_user.id,
-                movement_type=MovementType.OUTBOUND,
-                quantity=12,
-                quantity_delta=-12,
-                stock_before=scanner.current_stock + 12,
-                stock_after=scanner.current_stock,
-                reason="Sales Order SO-SEED-0001 dispatched",
-                reference_type="SalesOrder",
-                reference_id=so.id,
-            )
-        )
-        created_counts["orders"] += 1
+            db.add(so)
+            db.flush()
+            db.add(SalesOrderItem(sales_order_id=so.id, product_id=pa.id, quantity=qty_a, unit_price=pa.unit_price))
+            db.add(SalesOrderItem(sales_order_id=so.id, product_id=pb.id, quantity=qty_b, unit_price=pb.unit_price))
+            if so_num == "SO-SEED-0001":
+                db.add(
+                    StockMovement(
+                        product_id=pa.id,
+                        user_id=manager_user.id,
+                        movement_type=MovementType.OUTBOUND,
+                        quantity=qty_a,
+                        quantity_delta=-qty_a,
+                        stock_before=pa.current_stock + qty_a,
+                        stock_after=pa.current_stock,
+                        reason=f"Sales Order {so_num} dispatched",
+                        reference_type="SalesOrder",
+                        reference_id=so.id,
+                    )
+                )
+            created_counts["orders"] += 1
 
     default_settings = [
         ("default_currency", "INR", "Display currency across valuation and orders"),
         ("company_name", "ZenoStock Logistics Pvt. Ltd.", "Organization display name"),
         ("company_gstin", "24AABCU9603R1ZM", "GSTIN printed on bills and exports"),
         ("low_stock_notifications", "enabled", "Highlight low stock warnings on dashboard"),
+        ("weight_unit", "kg", "Default item weight measurement unit (kg, lbs, g)"),
+        ("low_stock_threshold_pct", "100", "Trigger low-stock alert when stock hits % of reorder point"),
     ]
     for key, val, desc in default_settings:
-        if db.scalar(select(SystemSetting).where(SystemSetting.key == key)) is None:
+        existing_set = db.scalar(select(SystemSetting).where(SystemSetting.key == key))
+        if existing_set is None:
             db.add(SystemSetting(key=key, value=val, description=desc))
+        elif key == "company_name" and "ApexStock" in existing_set.value:
+            existing_set.value = "ZenoStock Logistics Pvt. Ltd."
 
     db.commit()
     return created_counts

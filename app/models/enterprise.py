@@ -54,6 +54,8 @@ class Warehouse(Base):
     name: Mapped[str] = mapped_column(String(140), nullable=False)
     city: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     address: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    zone_type: Mapped[str] = mapped_column(String(64), nullable=False, default="Standard Shelves")
+    capacity_units: Mapped[int] = mapped_column(Integer, nullable=False, default=1000)
     manager_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )

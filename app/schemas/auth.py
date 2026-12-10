@@ -58,6 +58,19 @@ class TotpVerifyRequest(BaseModel):
     code: str = Field(..., min_length=6, max_length=12)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=8, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(..., min_length=8, max_length=128)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -68,6 +81,7 @@ class UserOut(BaseModel):
     role: UserRole
     organization_id: int | None = None
     is_active: bool
+    email_verified: bool = True
     totp_enabled: bool = False
     failed_login_attempts: int = 0
     locked_until: datetime | None = None

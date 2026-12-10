@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "components.html" import sku_pill, badge %}
-{% block title %}Stock Movements — {{ app_name }}{% endblock %}
-{% block page_title %}Stock Movement Ledger{% endblock %}
-{% block page_subtitle %}Immutable audit trail of Inbound, Outbound, Adjustment, Damage, and Return events{% endblock %}
+{% block title %}Stock Transactions — {{ app_name }}{% endblock %}
+{% block page_title %}Stock Transactions &amp; Logs{% endblock %}
+{% block page_subtitle %}Stock In receiving, Stock Out dispatch, and inter-warehouse bin Transfer logs{% endblock %}
 
 {% block header_actions %}
 <a href="/api/v1/stock-movements/export?{% if selected_product_id %}product_id={{ selected_product_id }}&{% endif %}{% if selected_movement_type %}movement_type={{ selected_movement_type }}{% endif %}"
@@ -13,7 +13,29 @@
 {% endblock %}
 
 {% block content %}
-<form method="get" action="/movements" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-5 shadow-sm flex flex-wrap items-center gap-3">
+<!-- Segmented Tabs: All | Receiving Logs | Dispatch Logs | Transfer Logs -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+  <div class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-semibold">
+    <button type="button" data-mv-tab="all" onclick="switchMvTab('all')"
+      class="mv-tab-btn px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs transition">
+      All Transactions
+    </button>
+    <button type="button" data-mv-tab="in" onclick="switchMvTab('in')"
+      class="mv-tab-btn px-3.5 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 transition">
+      Stock In / Receiving
+    </button>
+    <button type="button" data-mv-tab="out" onclick="switchMvTab('out')"
+      class="mv-tab-btn px-3.5 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 transition">
+      Stock Out / Dispatch
+    </button>
+    <button type="button" data-mv-tab="transfers" onclick="switchMvTab('transfers')"
+      class="mv-tab-btn px-3.5 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 transition">
+      Transfer Logs ({{ transfers | length }})
+    </button>
+  </div>
+</div>
+
+<form id="mv-filter-form" method="get" action="/movements" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-5 flex flex-wrap items-center gap-3">
   <select name="product_id" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm bg-white dark:bg-slate-950">
     <option value="">All Products</option>
     {% for p in products %}
@@ -30,7 +52,7 @@
   <a href="/movements" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold">Reset</a>
 </form>
 
-<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+<div id="mv-ledger-panel" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
   <div class="overflow-x-auto max-h-[65vh]">
     <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
       <thead class="bg-slate-50 dark:bg-slate-800/90 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -47,7 +69,7 @@
       </thead>
       <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
         {% for m in movements %}
-        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+        <tr class="mv-row hover:bg-slate-50 dark:hover:bg-slate-800/50 transition" data-mv-type="{{ m.movement_type.value }}">
           <td class="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
             {{ m.created_at.strftime("%Y-%m-%d %H:%M:%S") }}
           </td>
@@ -106,4 +128,81 @@
     </table>
   </div>
 </div>
+
+<!-- Transfer Logs Panel -->
+<div id="mv-transfers-panel" class="hidden bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+    <div>
+      <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Inter-Warehouse Transfer Logs</h2>
+      <p class="text-xs text-slate-500">Tracked stock movements across bins and containment zones</p>
+    </div>
+    <a href="/warehouses" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Manage Transfers</a>
+  </div>
+  <div class="overflow-x-auto max-h-[65vh]">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+      <thead class="bg-slate-50 dark:bg-slate-800/90 text-[11px] uppercase tracking-wider text-slate-500">
+        <tr>
+          <th class="px-4 py-3 text-left font-semibold">Transfer ID</th>
+          <th class="px-4 py-3 text-left font-semibold">SKU &amp; Product</th>
+          <th class="px-4 py-3 text-left font-semibold">Route</th>
+          <th class="px-4 py-3 text-right font-semibold">Qty</th>
+          <th class="px-4 py-3 text-left font-semibold">Status</th>
+          <th class="px-4 py-3 text-left font-semibold">Requested By</th>
+          <th class="px-4 py-3 text-right font-semibold">Timestamp</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for t in transfers %}
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <td class="px-4 py-3 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">{{ t.transfer_number }}</td>
+          <td class="px-4 py-3">
+            <div class="font-medium text-slate-900 dark:text-white">{{ t.product.name if t.product else ('#' ~ t.product_id) }}</div>
+            <div class="font-mono text-[11px] text-slate-500">{{ t.product.sku if t.product else '' }}</div>
+          </td>
+          <td class="px-4 py-3 font-mono whitespace-nowrap">
+            {{ t.from_warehouse.code if t.from_warehouse else t.from_warehouse_id }} &rarr; {{ t.to_warehouse.code if t.to_warehouse else t.to_warehouse_id }}
+          </td>
+          <td class="px-4 py-3 text-right font-mono font-bold tabular-nums">{{ t.quantity }}</td>
+          <td class="px-4 py-3">
+            {% if t.status == 'Completed' %}{{ badge("Completed", "success") }}
+            {% elif t.status == 'Cancelled' %}{{ badge("Cancelled", "danger") }}
+            {% else %}{{ badge(t.status, "warning") }}{% endif %}
+          </td>
+          <td class="px-4 py-3 text-slate-600 dark:text-slate-300">@{{ t.requested_by.username if t.requested_by else "system" }}</td>
+          <td class="px-4 py-3 text-right font-mono text-slate-500 whitespace-nowrap">{{ t.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="px-6 py-10 text-center text-slate-500">No inter-warehouse transfers logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function switchMvTab(tab) {
+    document.querySelectorAll(".mv-tab-btn").forEach((btn) => {
+      const on = btn.dataset.mvTab === tab;
+      btn.className = on
+        ? "mv-tab-btn px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs transition"
+        : "mv-tab-btn px-3.5 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 transition";
+    });
+    const isTransfers = tab === "transfers";
+    document.getElementById("mv-filter-form").classList.toggle("hidden", isTransfers);
+    document.getElementById("mv-ledger-panel").classList.toggle("hidden", isTransfers);
+    document.getElementById("mv-transfers-panel").classList.toggle("hidden", !isTransfers);
+    if (!isTransfers) {
+      document.querySelectorAll(".mv-row").forEach((r) => {
+        const mt = r.dataset.mvType;
+        const show =
+          tab === "all" ||
+          (tab === "in" && (mt === "Inbound" || mt === "Return")) ||
+          (tab === "out" && (mt === "Outbound" || mt === "Damage"));
+        r.classList.toggle("hidden", !show);
+      });
+    }
+  }
+</script>
 {% endblock %}

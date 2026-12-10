@@ -39,10 +39,20 @@
     @media (prefers-reduced-motion: reduce) {
       .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
       .float-subtle { animation: none !important; }
+      .spatial-card { transition: none !important; }
+    }
+    .spatial-stage { perspective: 1200px; transform-style: preserve-3d; }
+    .spatial-card {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease, filter 0.55s ease;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
     }
   </style>
 </head>
-<body class="bg-[#FBFBFD] text-slate-900 font-sans antialiased">
+<body class="bg-white text-slate-900 font-sans antialiased">
   <!-- Sticky Apple-style Frosted Glass Navbar -->
   <header class="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200/70">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -265,8 +275,60 @@
       </div>
     </section>
 
+    <!-- Interactive 3D Spatial Catalog Gallery (COVERFLOW | RING | HELIX | SPHERE | GRID | STACK) -->
+    <section id="spatial-gallery" class="bg-white py-20 border-b border-slate-200 overflow-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 reveal space-y-8">
+        <div class="text-center max-w-2xl mx-auto space-y-3">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-indigo-600">Interactive Product Showcase</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">Inspect catalog architecture in 3D space.</h2>
+          <p class="text-sm text-slate-500">Switch geometry modes or select any card to preview live warehouse stock, storage requirements, and valuation.</p>
+        </div>
+
+        <!-- Mode Switcher Bar (COVERFLOW | RING | HELIX | SPHERE | GRID | STACK) -->
+        <div class="flex flex-wrap items-center justify-center gap-1.5" role="tablist" aria-label="3D layout modes">
+          {% for m_id in ['COVERFLOW', 'RING', 'HELIX', 'SPHERE', 'GRID', 'STACK'] %}
+          <button type="button" data-spatial-mode="{{ m_id }}" onclick="setSpatialMode('{{ m_id }}')"
+            class="spatial-mode-btn font-mono text-xs tracking-widest px-3.5 py-2 transition-all duration-200 {% if m_id == 'HELIX' %}bg-slate-950 text-white{% else %}bg-white text-slate-600 hover:text-slate-950 hover:bg-slate-100{% endif %}">
+            {{ m_id }}
+          </button>
+          {% endfor %}
+        </div>
+
+        <!-- 3D Perspective Viewport -->
+        <div class="relative h-[400px] sm:h-[430px] w-full spatial-stage select-none flex items-center justify-center" id="spatial-viewport">
+          {% set spatial_cards = [
+            {'img': '/static/images/hero-command-center.jpg', 'tag': 'Hardware Hub', 'title': 'Thermal Printers & Scanners', 'meta': 'Standard Shelf · HSN 8443'},
+            {'img': '/static/images/warehouse-qr-mobile.jpg', 'tag': 'QR Mobile Scan', 'title': 'Instant Floor Verification', 'meta': 'ZENO:SKU Tagging'},
+            {'img': '/static/images/analytics-workspace-dark.jpg', 'tag': 'Telemetry Core', 'title': 'Multi-Month Financial Charts', 'meta': 'Live PO / SO Cashflow'},
+            {'img': '/static/images/global-supply-globe.jpg', 'tag': '4 Regional Hubs', 'title': 'Ahmedabad · Surat · Mumbai · BLR', 'meta': 'Atomic Inter-Hub Transfers'},
+            {'img': '/static/images/hero-command-center.jpg', 'tag': 'Anchored Cell', 'title': 'Containment & High-Load Racks', 'meta': 'Weight & Zone Tracking'},
+            {'img': '/static/images/warehouse-qr-mobile.jpg', 'tag': 'Audit Exports', 'title': '3-Tab Excel & A4 GST Invoices', 'meta': 'CGST / SGST Ready'}
+          ] %}
+          {% for c in spatial_cards %}
+          <button type="button" onclick="focusSpatialCard({{ loop.index0 }})" data-idx="{{ loop.index0 }}"
+            class="spatial-card w-56 sm:w-64 rounded-2xl bg-white border border-slate-200 shadow-lg overflow-hidden text-left focus:outline-none">
+            <img src="{{ c.img }}" loading="lazy" alt="{{ c.title }}" class="w-full h-40 object-cover border-b border-slate-100" />
+            <div class="p-4 space-y-1">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-600">{{ c.tag }}</div>
+              <div class="font-display font-bold text-sm text-slate-900 truncate">{{ c.title }}</div>
+              <div class="font-mono text-[11px] text-slate-500 truncate">{{ c.meta }}</div>
+            </div>
+          </button>
+          {% endfor %}
+        </div>
+
+        <div class="flex items-center justify-center gap-3">
+          <button type="button" onclick="stepSpatial(-1)" aria-label="Previous showcase item"
+            class="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-mono font-semibold text-slate-700">&larr; Prev</button>
+          <span id="spatial-counter" class="font-mono text-xs text-slate-500">03 / 06</span>
+          <button type="button" onclick="stepSpatial(1)" aria-label="Next showcase item"
+            class="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-mono font-semibold text-slate-700">Next &rarr;</button>
+        </div>
+      </div>
+    </section>
+
     <!-- How It Works & Multi-Warehouse Section -->
-    <section id="warehouses" class="bg-[#FBFBFD] py-20 border-b border-slate-200">
+    <section id="warehouses" class="bg-white py-20 border-b border-slate-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-12 reveal">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div class="lg:col-span-6">
@@ -470,6 +532,113 @@
         setHeroType(heroAccountType);
       }
     });
+
+    let spatialMode = "HELIX";
+    let spatialIndex = 2;
+
+    function layoutSpatialCards() {
+      const cards = Array.from(document.querySelectorAll(".spatial-card"));
+      const n = cards.length;
+      if (!n) return;
+      const counter = document.getElementById("spatial-counter");
+      if (counter) counter.textContent = `${String(spatialIndex + 1).padStart(2, "0")} / ${String(n).padStart(2, "0")}`;
+
+      cards.forEach((card, i) => {
+        const diff = i - spatialIndex;
+        const absDiff = Math.abs(diff);
+        let transform = "";
+        let opacity = 1;
+        let filter = "none";
+        let zIndex = 20 - absDiff;
+
+        if (spatialMode === "COVERFLOW") {
+          const x = diff * 210;
+          const rot = Math.max(-42, Math.min(42, -diff * 26));
+          const z = absDiff === 0 ? 70 : -110 - absDiff * 35;
+          transform = `translate(-50%, -50%) translateX(${x}px) translateZ(${z}px) rotateY(${rot}deg)`;
+          opacity = absDiff > 2 ? 0.25 : 1 - absDiff * 0.18;
+          filter = absDiff === 0 ? "none" : `blur(${Math.min(3, absDiff * 1.1)}px)`;
+        } else if (spatialMode === "RING") {
+          const angle = ((i - spatialIndex) * (360 / n)) * (Math.PI / 180);
+          const radius = 290;
+          const x = Math.sin(angle) * radius;
+          const z = Math.cos(angle) * radius - radius;
+          const rotY = ((i - spatialIndex) * (360 / n));
+          transform = `translate(-50%, -50%) translateX(${x.toFixed(1)}px) translateZ(${z.toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg)`;
+          opacity = Math.cos(angle) > -0.2 ? 1 : 0.28;
+          filter = i === spatialIndex ? "none" : "blur(1.2px)";
+        } else if (spatialMode === "HELIX") {
+          const stepAngle = diff * 0.58;
+          const x = Math.sin(stepAngle) * 280;
+          const y = diff * 44;
+          const z = Math.cos(stepAngle) * 160 - 150;
+          const rotY = -diff * 22;
+          transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotY}deg)`;
+          opacity = absDiff === 0 ? 1 : Math.max(0.22, 0.9 - absDiff * 0.22);
+          filter = absDiff === 0 ? "none" : `blur(${Math.min(4, absDiff * 1.4)}px)`;
+        } else if (spatialMode === "SPHERE") {
+          const theta = diff * 0.65;
+          const phi = (i % 2 === 0 ? 1 : -1) * 0.35;
+          const x = Math.sin(theta) * 260;
+          const y = diff === 0 ? 0 : Math.sin(phi + diff * 0.3) * 125;
+          const z = Math.cos(theta) * 150 - 120;
+          transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-diff * 18)}deg)`;
+          opacity = absDiff === 0 ? 1 : 0.55;
+          filter = absDiff === 0 ? "none" : "blur(1.5px)";
+        } else if (spatialMode === "GRID") {
+          const col = (i % 3) - 1;
+          const row = Math.floor(i / 3) - 0.5;
+          const x = col * 240;
+          const y = row * 185;
+          const z = i === spatialIndex ? 45 : 0;
+          transform = `translate(-50%, -50%) translate3d(${x}px, ${y}px, ${z}px) scale(${i === spatialIndex ? 1.04 : 0.84})`;
+          opacity = 1;
+          filter = "none";
+          zIndex = i === spatialIndex ? 30 : 10;
+        } else {
+          // STACK
+          const offset = (i - spatialIndex + n) % n;
+          const y = offset * 12;
+          const z = -offset * 55;
+          const x = offset * 18;
+          transform = `translate(-50%, -50%) translate3d(${x}px, ${y}px, ${z}px) rotateZ(${offset * 1.4}deg)`;
+          opacity = Math.max(0.25, 1 - offset * 0.14);
+          filter = offset === 0 ? "none" : `blur(${Math.min(3, offset * 0.8)}px)`;
+          zIndex = 30 - offset;
+        }
+
+        card.style.transform = transform;
+        card.style.opacity = opacity;
+        card.style.filter = filter;
+        card.style.zIndex = zIndex;
+        card.classList.toggle("ring-2", i === spatialIndex);
+        card.classList.toggle("ring-slate-900", i === spatialIndex);
+      });
+    }
+
+    function setSpatialMode(mode) {
+      spatialMode = mode;
+      document.querySelectorAll(".spatial-mode-btn").forEach((btn) => {
+        const on = btn.dataset.spatialMode === mode;
+        btn.className = on
+          ? "spatial-mode-btn font-mono text-xs tracking-widest px-3.5 py-2 transition-all duration-200 bg-slate-950 text-white"
+          : "spatial-mode-btn font-mono text-xs tracking-widest px-3.5 py-2 transition-all duration-200 bg-white text-slate-600 hover:text-slate-950 hover:bg-slate-100";
+      });
+      layoutSpatialCards();
+    }
+
+    function focusSpatialCard(idx) {
+      spatialIndex = idx;
+      layoutSpatialCards();
+    }
+
+    function stepSpatial(delta) {
+      const n = document.querySelectorAll(".spatial-card").length || 6;
+      spatialIndex = (spatialIndex + delta + n) % n;
+      layoutSpatialCards();
+    }
+
+    layoutSpatialCards();
 
     if ("IntersectionObserver" in window) {
       const obs = new IntersectionObserver((entries) => {

@@ -13,8 +13,10 @@ from sqlalchemy.orm import Session, joinedload
 from app.api.deps import get_optional_user, get_tenant_org_id
 from app.core.config import get_settings
 from app.db.session import get_db
+from app.models.enterprise import Warehouse
 from app.models.order import PurchaseOrder, PurchaseOrderStatus, SalesOrder, SalesOrderItem, SalesOrderStatus
-from app.models.product import MovementType, StockMovement
+from app.models.product import MovementType, Product, StockMovement
+from app.models.supplier import Supplier
 from app.models.user import MANAGER_AND_ABOVE_ROLES, PRIVILEGED_ADMIN_ROLES, User, UserRole
 from app.services import (
     auth_service,
@@ -202,8 +204,21 @@ def dashboard_page(
     if user.role == UserRole.CUSTOMER:
         return RedirectResponse(url="/portal", status_code=302)
     analytics = reporting_service.get_dashboard_analytics(db, timeframe="6M")
-    ctx = _base_context(request, db, user, csrf, "dashboard", [("Operations Dashboard", None)])
-    ctx["analytics"] = analytics
+    recent_movements = inventory_service.list_stock_movements(db, limit=8)
+    all_products = inventory_service.list_products(db, include_inactive=False, organization_id=get_tenant_org_id(user))
+    containment_products = [
+        p for p in all_products
+        if (getattr(p, "storage_requirement", "Standard Shelf") or "Standard Shelf") != "Standard Shelf"
+        or p.current_stock <= p.reorder_point
+    ][:6]
+    ctx = _base_context(request, db, user, csrf, "dashboard", [("Dashboard Overview", None)])
+    ctx.update(
+        {
+            "analytics": analytics,
+            "recent_movements": recent_movements,
+            "containment_products": containment_products,
+        }
+    )
     return templates.TemplateResponse(request=request, name="dashboard.html", context=ctx)
 
 
@@ -212,6 +227,7 @@ def inventory_page(
     request: Request,
     search: str | None = Query(default=None),
     category: str | None = Query(default=None),
+    storage_requirement: str | None = Query(default=None),
     low_stock: bool = Query(default=False),
     open_modal: str = Query(default="", alias="open"),
     db: Session = Depends(get_db),
@@ -229,10 +245,22 @@ def inventory_page(
         low_stock_only=low_stock,
         include_inactive=True,
     )
+    if storage_requirement:
+        products = [
+            p for p in products
+            if (getattr(p, "storage_requirement", "Standard Shelf") or "Standard Shelf") == storage_requirement
+        ]
     suppliers = supplier_service.list_suppliers(db, active_only=True)
     categories = inventory_service.list_categories(db)
     sub_categories = sorted({p.sub_category for p in products})
     warehouses = sorted({p.warehouse_bin for p in products})
+    storage_requirements = [
+        "Standard Shelf",
+        "Anchored Containment",
+        "Magnetic Shielded Cell",
+        "Climate Controlled",
+    ]
+    settings_map = system_service.get_settings_map(db)
 
     committed_by_pid: dict[int, int] = defaultdict(int)
     draft_so_items = db.scalars(
@@ -261,6 +289,9 @@ def inventory_page(
             "moves_by_pid": moves_by_pid,
             "search": search or "",
             "selected_category": category or "",
+            "selected_storage": storage_requirement or "",
+            "storage_requirements": storage_requirements,
+            "weight_unit": settings_map.get("weight_unit", "kg"),
             "low_stock_only": low_stock,
             "open_modal": open_modal,
             "movement_types": [m.value for m in MovementType],
@@ -282,17 +313,20 @@ def movements_page(
         return RedirectResponse(url="/login", status_code=302)
     if user.role == UserRole.CUSTOMER:
         raise HTTPException(status_code=403, detail="Business workspace access required.")
+    org_id = get_tenant_org_id(user)
     movements = inventory_service.list_stock_movements(
         db, product_id=product_id, movement_type=movement_type, limit=300
     )
     products = inventory_service.list_products(db, include_inactive=True)
+    transfers = enterprise_service.list_transfers(db, organization_id=org_id)
     po_map = {po.id: po.po_number for po in db.scalars(select(PurchaseOrder)).all()}
     so_map = {so.id: so.so_number for so in db.scalars(select(SalesOrder)).all()}
 
-    ctx = _base_context(request, db, user, csrf, "movements", [("Stock Movements", None)])
+    ctx = _base_context(request, db, user, csrf, "movements", [("Stock Transactions", None)])
     ctx.update(
         {
             "movements": movements,
+            "transfers": transfers,
             "products": products,
             "po_map": po_map,
             "so_map": so_map,
@@ -302,6 +336,16 @@ def movements_page(
         }
     )
     return templates.TemplateResponse(request=request, name="movements.html", context=ctx)
+
+
+@router.get("/locations", response_class=HTMLResponse)
+def locations_alias():
+    return RedirectResponse(url="/warehouses", status_code=302)
+
+
+@router.get("/purchasing", response_class=HTMLResponse)
+def purchasing_alias():
+    return RedirectResponse(url="/orders?tab=purchase", status_code=302)
 
 
 @router.get("/suppliers", response_class=HTMLResponse)
@@ -673,15 +717,100 @@ def admin_page(
         return RedirectResponse(url="/login", status_code=302)
     if user.role == UserRole.CUSTOMER:
         raise HTTPException(status_code=403, detail="Business workspace access required.")
-    if user.role not in (*PRIVILEGED_ADMIN_ROLES, UserRole.AUDITOR):
-        raise HTTPException(status_code=403, detail="Administrator or Auditor access required.")
+    if user.role not in PRIVILEGED_ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Administrator access required.")
     org_id = get_tenant_org_id(user)
     users = auth_service.list_users(db, organization_id=org_id)
     settings_rows = system_service.list_settings(db)
     settings_map = {s.key: s.value for s in settings_rows}
     audit_logs = system_service.list_audit_logs(db, limit=250)
     org_overview = enterprise_service.get_organization_overview(db, org_id)
-    ctx = _base_context(request, db, user, csrf, "admin", [("System", None), ("Administration", None)])
+
+    db_products = list(db.scalars(select(Product).order_by(Product.id.desc()).limit(25)).all())
+    db_warehouses = list(db.scalars(select(Warehouse).order_by(Warehouse.id.asc()).limit(25)).all())
+    db_suppliers = list(db.scalars(select(Supplier).order_by(Supplier.id.asc()).limit(25)).all())
+    db_pos = list(db.scalars(select(PurchaseOrder).order_by(PurchaseOrder.id.desc()).limit(20)).all())
+    db_sos = list(db.scalars(select(SalesOrder).order_by(SalesOrder.id.desc()).limit(20)).all())
+    db_tables_preview = [
+        {
+            "key": "products",
+            "label": "Products",
+            "count": db.scalar(select(func.count(Product.id))) or 0,
+            "columns": ["ID", "SKU", "Name", "Category", "Stock", "Weight", "Storage", "Price"],
+            "rows": [
+                [
+                    p.id,
+                    p.sku,
+                    p.name,
+                    p.category,
+                    p.current_stock,
+                    f"{p.weight_kg} kg",
+                    getattr(p, "storage_requirement", "Standard Shelf"),
+                    str(p.unit_price),
+                ]
+                for p in db_products
+            ],
+        },
+        {
+            "key": "users",
+            "label": "Users",
+            "count": db.scalar(select(func.count(User.id))) or 0,
+            "columns": ["ID", "Username", "Full Name", "Role", "Email", "Verified", "Active"],
+            "rows": [
+                [u.id, u.username, u.full_name, u.role.value, u.email, "Yes" if getattr(u, "email_verified", True) else "Pending", "Yes" if u.is_active else "No"]
+                for u in users
+            ],
+        },
+        {
+            "key": "warehouses",
+            "label": "Warehouses",
+            "count": db.scalar(select(func.count(Warehouse.id))) or 0,
+            "columns": ["ID", "Code", "Name", "City", "Zone Type", "Capacity"],
+            "rows": [
+                [w.id, w.code, w.name, w.city, getattr(w, "zone_type", "Standard Shelves"), getattr(w, "capacity_units", 1000)]
+                for w in db_warehouses
+            ],
+        },
+        {
+            "key": "suppliers",
+            "label": "Suppliers",
+            "count": db.scalar(select(func.count(Supplier.id))) or 0,
+            "columns": ["ID", "Vendor Name", "Contact", "Phone", "Terms"],
+            "rows": [
+                [s.id, s.vendor_name, s.contact_person, s.phone, s.payment_terms]
+                for s in db_suppliers
+            ],
+        },
+        {
+            "key": "purchase_orders",
+            "label": "Purchase Orders",
+            "count": db.scalar(select(func.count(PurchaseOrder.id))) or 0,
+            "columns": ["ID", "PO Number", "Status", "Total Amount", "Created At"],
+            "rows": [
+                [po.id, po.po_number, po.status.value, str(po.total_amount), po.created_at.strftime("%Y-%m-%d")]
+                for po in db_pos
+            ],
+        },
+        {
+            "key": "sales_orders",
+            "label": "Sales Orders",
+            "count": db.scalar(select(func.count(SalesOrder.id))) or 0,
+            "columns": ["ID", "SO Number", "Customer", "Status", "Total Amount"],
+            "rows": [
+                [so.id, so.so_number, so.customer_name, so.status.value, str(so.total_amount)]
+                for so in db_sos
+            ],
+        },
+        {
+            "key": "system_settings",
+            "label": "System Settings",
+            "count": len(settings_rows),
+            "columns": ["Key", "Value", "Description"],
+            "rows": [[s.key, s.value, s.description] for s in settings_rows],
+        },
+    ]
+
+    ctx = _base_context(request, db, user, csrf, "admin", [("System Administration", None)])
     ctx.update(
         {
             "users": users,
@@ -690,6 +819,7 @@ def admin_page(
             "settings_map": settings_map,
             "audit_logs": audit_logs,
             "org": org_overview,
+            "db_tables_preview": db_tables_preview,
         }
     )
     return templates.TemplateResponse(request=request, name="admin.html", context=ctx)

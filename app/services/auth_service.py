@@ -418,6 +418,7 @@ def register_workspace_user(
                 )
             )
 
+        verify_tok = secrets.token_urlsafe(24)
         user = User(
             username=username,
             email=email,
@@ -426,6 +427,8 @@ def register_workspace_user(
             role=assigned_role,
             organization_id=org_id,
             is_active=True,
+            email_verified=False,
+            verification_token=verify_tok,
             last_login_at=utc_now(),
             last_login_ip=ip_address,
         )
@@ -533,3 +536,84 @@ def change_user_password(
         ip_address=ip_address,
     )
     db.commit()
+
+
+def create_password_reset_token(
+    db: Session,
+    *,
+    email: str,
+    ip_address: str | None = None,
+) -> User | None:
+    normalized = email.strip().lower()
+    user = db.scalar(select(User).where(func.lower(User.email) == normalized))
+    if user is None:
+        return None
+    user.reset_token = secrets.token_urlsafe(24)
+    user.reset_token_expires_at = utc_now() + timedelta(minutes=30)
+    record_audit_log(
+        db,
+        action="PASSWORD_RESET_REQUESTED",
+        resource_type="security",
+        resource_id=user.id,
+        details=f"Password reset token issued for '{user.username}'",
+        user=user,
+        ip_address=ip_address,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def complete_password_reset(
+    db: Session,
+    *,
+    token: str,
+    new_password: str,
+    ip_address: str | None = None,
+) -> User:
+    user = db.scalar(select(User).where(User.reset_token == token.strip()))
+    if user is None or user.reset_token_expires_at is None:
+        raise ValidationError("Invalid or expired password reset token.")
+    exp = user.reset_token_expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp < utc_now():
+        raise ValidationError("Password reset token has expired. Request a new one.")
+
+    user.password_hash = hash_password(new_password)
+    user.reset_token = None
+    user.reset_token_expires_at = None
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    record_audit_log(
+        db,
+        action="PASSWORD_RESET_COMPLETED",
+        resource_type="security",
+        resource_id=user.id,
+        details=f"Password reset completed for '{user.username}'",
+        user=user,
+        ip_address=ip_address,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def verify_user_email_token(db: Session, *, token: str, ip_address: str | None = None) -> User:
+    user = db.scalar(select(User).where(User.verification_token == token.strip()))
+    if user is None:
+        raise ValidationError("Invalid or already-used email verification token.")
+    user.email_verified = True
+    user.verification_token = None
+    record_audit_log(
+        db,
+        action="EMAIL_VERIFIED",
+        resource_type="auth",
+        resource_id=user.id,
+        details=f"Verified email '{user.email}' for '{user.username}'",
+        user=user,
+        ip_address=ip_address,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
