@@ -386,6 +386,65 @@
       </div>
     </section>
 
+    <!-- Comprehensive Features Directory + Complete Feature Brochure Card -->
+    <section id="features-directory" class="bg-white py-20 border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 reveal">
+        <div class="rounded-3xl border border-slate-200 overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-12">
+          <!-- Left 6-Category Features Grid -->
+          <div class="lg:col-span-9 p-8 sm:p-10 bg-white space-y-8">
+            <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400">Platform Capabilities</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 text-xs">
+              {% for cat_icon, cat_title, cat_items in [
+                ('shopping-bag', 'Purchasing', ['Purchase orders', 'Partial & full receives', 'Vendor management']),
+                ('warehouse', 'Warehousing', ['Multi-warehouse control', 'Transfer order tracking', 'Storage zones & bins']),
+                ('truck', 'Order Fulfillment', ['Sales dispatches', 'Delivery & GST bills', 'Containment & weights']),
+                ('boxes', 'Inventory Control', ['HSN & GST categories', 'Serial & batch tracking', 'QR & barcode labels']),
+                ('clipboard-list', 'Order Management', ['B2B Customer Portal', 'Tax invoicing (CGST/SGST)', 'Sales return adjustments']),
+                ('sliders', 'Automation & Analytics', ['Low-stock alert thresholds', '3-tab Excel & PDF exports', 'Live PostgreSQL explorer'])
+              ] %}
+              <div class="space-y-2.5">
+                <div class="flex items-center gap-2 font-display font-bold text-sm text-slate-900">
+                  <i data-lucide="{{ cat_icon }}" class="w-4 h-4 text-[#EF4444]"></i>
+                  <span>{{ cat_title }}</span>
+                </div>
+                <ul class="space-y-1.5 text-slate-600 pl-6">
+                  {% for li in cat_items %}
+                  <li>{{ li }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="pt-2">
+              <a href="/brochure" class="block w-full text-center py-3 rounded-xl border border-rose-200 text-[#EF4444] hover:bg-rose-50 font-semibold text-xs transition">
+                Explore complete catalog &amp; feature sheet &rsaquo;
+              </a>
+            </div>
+          </div>
+
+          <!-- Right Warm Amber Complete Feature Brochure Card -->
+          <div class="lg:col-span-3 bg-[#FFFBEB] border-t lg:border-t-0 lg:border-l border-amber-100 p-8 flex flex-col justify-between gap-6">
+            <div class="space-y-4">
+              <div class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Product Brochure PDF</div>
+              <a href="/brochure" class="block rounded-2xl bg-gradient-to-br from-amber-200 to-amber-300 p-5 shadow-xs hover:shadow-md transition">
+                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white text-[10px] font-bold text-slate-800 mb-3">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#EF4444]"></span>
+                  <span>ZenoStock</span>
+                </div>
+                <div class="font-display text-lg font-extrabold text-slate-900 leading-tight">
+                  Complete<br /><span class="text-[#EF4444]">Catalog &amp; Specs</span>
+                </div>
+              </a>
+            </div>
+            <a href="/brochure" class="inline-flex items-center gap-1 text-xs font-semibold text-[#EF4444] hover:underline">
+              <span>Open Brochure &amp; PDF</span>
+              <span>&rsaquo;</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Subscription Plans & Enterprise Readiness CTA -->
     <section class="bg-white py-20">
       <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10 reveal">

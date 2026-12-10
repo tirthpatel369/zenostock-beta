@@ -325,3 +325,23 @@ def test_auth_recovery_verification_weight_storage_and_routes(client: TestClient
     admin_res = client.get("/admin")
     assert admin_res.status_code == 200
     assert "Database Explorer" in admin_res.text
+
+    # Account details & profile picture update + XSS URL rejection
+    prof_res = client.patch(
+        "/api/v1/auth/profile",
+        headers={"X-CSRF-Token": admin_csrf},
+        json={
+            "full_name": "Elena Vance HQ",
+            "avatar_url": "data:image/png;base64,iVBORw0KGgo=",
+        },
+    )
+    assert prof_res.status_code == 200
+    assert prof_res.json()["full_name"] == "Elena Vance HQ"
+    assert prof_res.json()["avatar_url"].startswith("data:image/png;base64,")
+
+    bad_av = client.patch(
+        "/api/v1/auth/profile",
+        headers={"X-CSRF-Token": admin_csrf},
+        json={"avatar_url": "javascript:alert(1)"},
+    )
+    assert bad_av.status_code == 422

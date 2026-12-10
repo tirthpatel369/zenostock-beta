@@ -52,6 +52,7 @@ class User(Base):
     totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
     permissions_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    avatar_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
     verification_token: Mapped[str | None] = mapped_column(String(128), nullable=True)
     reset_token: Mapped[str | None] = mapped_column(String(128), nullable=True)
     reset_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

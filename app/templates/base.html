@@ -37,28 +37,28 @@
 
   <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-950/60 z-30 hidden lg:hidden"></div>
 
-  <div class="min-h-screen flex">
-    <!-- Sticky 100vh Sidebar -->
+  <div class="min-h-screen flex bg-white dark:bg-slate-950">
+    <!-- Sticky 100vh Black Sidebar -->
     <aside id="sidebar" data-collapsed="false"
-      class="fixed inset-y-0 left-0 z-40 w-64 lg:w-64 lg:sticky lg:top-0 lg:h-screen bg-slate-900 dark:bg-slate-900 border-r border-slate-800 text-slate-100 transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex flex-col justify-between shrink-0">
+      class="fixed inset-y-0 left-0 z-40 w-64 lg:w-64 lg:sticky lg:top-0 lg:h-screen bg-[#111214] border-r border-zinc-800/90 text-zinc-100 transform -translate-x-full lg:translate-x-0 transition-all duration-200 flex flex-col justify-between shrink-0">
 
       <!-- Top Brand + Collapse Toggle -->
       <div class="flex flex-col min-h-0 flex-1">
-        <div class="h-14 px-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="h-14 px-4 border-b border-zinc-800/90 flex items-center justify-between shrink-0">
           <a href="/dashboard" class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shrink-0 shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-[#EF4444] flex items-center justify-center font-bold text-white shrink-0 shadow-sm">
               <i data-lucide="layers" class="w-4 h-4"></i>
             </div>
             <div class="sidebar-label min-w-0">
-              <div class="font-semibold text-sm tracking-tight text-white truncate">{{ app_name }}</div>
-              <div class="text-[11px] text-slate-400 truncate">{{ company_name }}</div>
+              <div class="font-display font-bold text-sm tracking-tight text-white truncate">{{ app_name }}</div>
+              <div class="text-[11px] text-zinc-400 truncate">{{ company_name }}</div>
             </div>
           </a>
           <button type="button" onclick="toggleSidebarCollapse()" title="Collapse sidebar"
-            class="hidden lg:inline-flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition">
+            class="hidden lg:inline-flex p-1.5 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition">
             <i id="sidebar-collapse-icon" data-lucide="panel-left-close" class="w-4 h-4"></i>
           </button>
-          <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-white">
+          <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-zinc-400 hover:text-white">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
@@ -88,27 +88,27 @@
           <a href="{{ href }}" title="{{ label }}"
             class="flex items-center gap-3 px-3 py-2 rounded-lg transition relative
             {% if active_page == key %}
-              bg-indigo-600/20 text-white font-medium border-l-2 border-indigo-400
+              bg-[#EF4444] text-white font-semibold shadow-sm
             {% else %}
-              text-slate-400 hover:bg-slate-800/80 hover:text-slate-100 border-l-2 border-transparent
+              text-zinc-400 hover:bg-zinc-800/80 hover:text-white
             {% endif %}">
-            <i data-lucide="{{ icon }}" class="w-4 h-4 shrink-0 {% if active_page == key %}text-indigo-400{% endif %}"></i>
+            <i data-lucide="{{ icon }}" class="w-4 h-4 shrink-0 {% if active_page == key %}text-white{% endif %}"></i>
             <span class="sidebar-label truncate">{{ label }}</span>
           </a>
           {% endfor %}
 
           {% if is_admin %}
-          <div class="pt-3 mt-3 border-t border-slate-800">
-            <div class="sidebar-label px-3 pb-1.5 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Admin Only</div>
+          <div class="pt-3 mt-3 border-t border-zinc-800/90">
+            <div class="sidebar-label px-3 pb-1.5 text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">Admin Only</div>
             <a href="/admin" title="Admin Control Center"
               class="flex items-center gap-3 px-3 py-2 rounded-lg transition
               {% if active_page == 'admin' %}
-                bg-indigo-600/20 text-white font-medium border-l-2 border-indigo-400
+                bg-[#EF4444] text-white font-semibold shadow-sm
               {% else %}
-                text-slate-400 hover:bg-slate-800/80 hover:text-slate-100 border-l-2 border-transparent
+                text-zinc-400 hover:bg-zinc-800/80 hover:text-white
               {% endif %}">
-              <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if active_page == 'admin' %}text-indigo-400{% endif %}"></i>
-              <span class="sidebar-label truncate">Admin Control</span>
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0 {% if active_page == 'admin' %}text-white{% endif %}"></i>
+              <span class="sidebar-label truncate">Admin &amp; Database</span>
             </a>
           </div>
           {% endif %}
@@ -116,78 +116,57 @@
       </div>
 
       <!-- Anchored Bottom User Card -->
-      <div class="p-3 border-t border-slate-800 bg-slate-950/50 shrink-0">
-        <div class="flex items-center justify-between gap-2">
+      <div class="p-3 border-t border-zinc-800/90 bg-[#0A0B0D] shrink-0">
+        <button type="button" onclick="openAccountModal()" title="View & Edit Account Details"
+          class="w-full text-left flex items-center justify-between gap-2 rounded-lg p-1.5 hover:bg-zinc-800/70 transition">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">
-              {{ user.full_name[:1]|upper }}
-            </div>
+            {% if user.avatar_url %}
+              <img src="{{ user.avatar_url }}" alt="{{ user.full_name }}" class="w-8 h-8 rounded-full object-cover border border-zinc-700 shrink-0 bg-zinc-900" />
+            {% else %}
+              <div class="w-8 h-8 rounded-full bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-xs font-bold text-rose-300 shrink-0">
+                {{ user.full_name[:1]|upper }}
+              </div>
+            {% endif %}
             <div class="sidebar-label min-w-0">
               <div class="text-xs font-semibold text-white truncate">{{ user.full_name }}</div>
-              <div class="text-[11px] text-slate-400 truncate">@{{ user.username }}</div>
+              <div class="text-[11px] text-zinc-400 truncate">@{{ user.username }}</div>
             </div>
           </div>
           <span class="sidebar-label px-2 py-0.5 text-[10px] font-semibold rounded-full shrink-0
-            {% if user.role.value == 'Admin' %}bg-rose-500/20 text-rose-300 border border-rose-500/30
+            {% if user.role.value in ['Admin', 'Super Admin', 'Business Owner'] %}bg-rose-500/20 text-rose-300 border border-rose-500/30
             {% elif user.role.value == 'Manager' %}bg-amber-500/20 text-amber-300 border border-amber-500/30
             {% else %}bg-sky-500/20 text-sky-300 border border-sky-500/30{% endif %}">
             {{ user.role.value }}
           </span>
-        </div>
+        </button>
         <button type="button" onclick="signOut()" title="Sign Out"
-          class="mt-2.5 w-full py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5 transition">
+          class="mt-2 w-full py-1.5 px-2.5 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition">
           <i data-lucide="log-out" class="w-3.5 h-3.5 shrink-0"></i>
           <span class="sidebar-label">Sign Out</span>
         </button>
       </div>
     </aside>
 
-    <!-- Main Column -->
-    <div class="flex-1 flex flex-col min-w-0">
+    <!-- Main Column (Pure White Page Background) -->
+    <div class="flex-1 flex flex-col min-w-0 bg-white dark:bg-slate-950">
       <!-- Slim Top Utility Bar -->
-      <div class="sticky top-0 z-20 h-14 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
+      <div class="sticky top-0 z-20 h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
         <div class="flex items-center gap-3 min-w-0">
           <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
             <i data-lucide="menu" class="w-4 h-4"></i>
           </button>
-          <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
-            <a href="/dashboard" class="hover:text-slate-900 dark:hover:text-white font-medium">ZenoStock</a>
-            {% for label, link in breadcrumbs %}
-              <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
-              {% if link %}
-                <a href="{{ link }}" class="hover:text-slate-900 dark:hover:text-white">{{ label }}</a>
-              {% else %}
-                <span class="text-slate-900 dark:text-slate-100 font-semibold truncate">{{ label }}</span>
-              {% endif %}
-            {% endfor %}
-          </nav>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0">
-          <!-- Organization Badge -->
-          <span class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>{{ company_name }}</span>
-          </span>
-          <a href="/support" title="Help Center & Guided Walkthrough" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-            <i data-lucide="help-circle" class="w-3.5 h-3.5 text-indigo-500"></i>
-            <span>Help</span>
-          </a>
-
           {% if not is_customer %}
-          <!-- + Quick Create Dropdown -->
-          <div class="relative" data-dropdown-root>
-            <button type="button" onclick="toggleDropdown('quick-create-menu', event)"
-              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-all duration-200">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              <span class="hidden sm:inline">Quick Create</span>
-              <i data-lucide="chevron-down" class="w-3 h-3 opacity-80"></i>
+          <!-- Quick Create Red + Circle & Recent History (Clean Zoho-inspired Utility) -->
+          <div class="relative hidden sm:block" data-dropdown-root>
+            <button type="button" onclick="toggleDropdown('quick-create-menu', event)" title="Quick Create"
+              class="w-7 h-7 rounded-full bg-[#EF4444] hover:bg-rose-600 text-white flex items-center justify-center shadow-xs transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
             </button>
             <div id="quick-create-menu" data-dropdown-menu
-              class="hidden absolute right-0 mt-2 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1.5 text-xs">
+              class="hidden absolute left-0 mt-2 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1.5 text-xs">
               {% if is_manager_or_admin %}
               <a href="/inventory?open=new" class="flex items-center gap-2 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-                <i data-lucide="package-plus" class="w-3.5 h-3.5 text-indigo-500"></i>
+                <i data-lucide="package-plus" class="w-3.5 h-3.5 text-rose-500"></i>
                 <span>New SKU / Product</span>
               </a>
               {% endif %}
@@ -196,7 +175,7 @@
                 <span>Draft Purchase Order</span>
               </a>
               <a href="/orders?tab=sales&open=so" class="flex items-center gap-2 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
-                <i data-lucide="receipt" class="w-3.5 h-3.5 text-rose-500"></i>
+                <i data-lucide="receipt" class="w-3.5 h-3.5 text-indigo-500"></i>
                 <span>Draft Sales Order</span>
               </a>
               <a href="/reports" class="flex items-center gap-2 px-3.5 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border-t border-slate-100 dark:border-slate-800 mt-1 pt-2">
@@ -205,26 +184,45 @@
               </a>
             </div>
           </div>
-
-          <!-- Command Palette Trigger (Ctrl+K) -->
+          <a href="/movements" title="Recent Stock Transactions" class="hidden sm:inline-flex p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="history" class="w-4 h-4"></i>
+          </a>
+          <!-- Search Pill (Ctrl+K) -->
           <button type="button" onclick="openCommandPalette()"
-            class="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 transition">
-            <i data-lucide="search" class="w-3.5 h-3.5"></i>
-            <span>Quick search...</span>
-            <kbd class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500">Ctrl+K</kbd>
+            class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 min-w-[210px] justify-between transition">
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="search" class="w-3.5 h-3.5"></i><span>Search inventory, orders...</span></span>
+            <kbd class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400">Ctrl+K</kbd>
           </button>
+          {% else %}
+          <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
+            <a href="/portal" class="hover:text-slate-900 dark:hover:text-white font-medium">ZenoStock</a>
+            {% for label, link in breadcrumbs %}
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+              <span class="text-slate-900 dark:text-slate-100 font-semibold truncate">{{ label }}</span>
+            {% endfor %}
+          </nav>
+          {% endif %}
+        </div>
 
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Organization Selector Pill -->
+          <span class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span>{{ company_name }}</span>
+          </span>
+
+          {% if not is_customer %}
           <!-- Notification Bell (Clean icon without permanent red counter badge) -->
           <div class="relative" data-dropdown-root>
             <button type="button" onclick="toggleDropdown('notif-popover', event)" title="Alert Center" aria-label="Alert Center"
-              class="relative p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              class="relative p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
               <i data-lucide="bell" class="w-4 h-4"></i>
             </button>
             <div id="notif-popover" data-dropdown-menu
               class="hidden absolute right-0 mt-2 w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 overflow-hidden">
               <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <span class="text-xs font-semibold text-slate-900 dark:text-white">Low Stock Alerts</span>
-                <a href="/inventory?low_stock=true" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">View All</a>
+                <a href="/inventory?low_stock=true" class="text-[11px] font-semibold text-[#EF4444] hover:underline">View All</a>
               </div>
               <div class="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
                 {% for item in nav_low_stock_items %}
@@ -234,7 +232,7 @@
                     <div class="text-[11px] text-slate-500 font-mono">{{ item.sku }} &middot; {{ item.current_stock }}/{{ item.reorder_point }}</div>
                   </div>
                   <a href="/orders?tab=purchase&reorder_product={{ item.id }}"
-                    class="px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold shrink-0 hover:bg-indigo-100">
+                    class="px-2 py-1 rounded bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[11px] font-semibold shrink-0 hover:bg-rose-100">
                     Create PO
                   </a>
                 </div>
@@ -246,18 +244,97 @@
           </div>
           {% endif %}
 
+          {% if is_admin %}
+          <a href="/admin#db-explorer" title="Admin Settings & Live Database"
+            class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </a>
+          {% endif %}
+
+          <a href="/support" title="Help Center & Support"
+            class="hidden sm:inline-flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="help-circle" class="w-4 h-4"></i>
+          </a>
+
           <!-- Light/Dark Toggle -->
           <button type="button" onclick="toggleTheme()" title="Toggle Light/Dark theme"
-            class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
             <i id="theme-toggle-icon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
+
+          <!-- Top-Right Clickable Profile Picture & Account Details Popover -->
+          <div class="relative pl-1" data-dropdown-root>
+            <button type="button" onclick="toggleDropdown('account-popover', event)" title="Account &amp; Profile Details" aria-label="Account Profile"
+              class="flex items-center gap-2 rounded-full p-0.5 border border-slate-200 dark:border-slate-700 hover:border-slate-400 transition">
+              {% if user.avatar_url %}
+                <img src="{{ user.avatar_url }}" alt="{{ user.full_name }}" class="w-8 h-8 rounded-full object-cover bg-slate-100" />
+              {% else %}
+                <div class="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold">
+                  {{ user.full_name[:1]|upper }}
+                </div>
+              {% endif %}
+            </button>
+
+            <div id="account-popover" data-dropdown-menu
+              class="hidden absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden text-xs">
+              <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3 bg-slate-50/70 dark:bg-slate-950/60">
+                {% if user.avatar_url %}
+                  <img src="{{ user.avatar_url }}" alt="{{ user.full_name }}" class="w-11 h-11 rounded-full object-cover border border-slate-200 shrink-0" />
+                {% else %}
+                  <div class="w-11 h-11 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-bold shrink-0">
+                    {{ user.full_name[:1]|upper }}
+                  </div>
+                {% endif %}
+                <div class="min-w-0">
+                  <div class="font-bold text-sm text-slate-900 dark:text-white truncate">{{ user.full_name }}</div>
+                  <div class="text-[11px] text-slate-500 truncate">{{ user.email }}</div>
+                  <div class="mt-1 flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold text-[10px]">{{ user.role.value }}</span>
+                    <span class="font-mono text-[10px] text-slate-400">@{{ user.username }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="p-3 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex justify-between"><span class="text-slate-400">Organization</span><span class="font-semibold truncate max-w-[140px]">{{ company_name }}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">2FA Security</span><span class="font-semibold">{{ 'Enabled' if user.totp_enabled else 'Disabled' }}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Last Login</span><span class="font-mono">{{ user.last_login_at.strftime('%d %b %H:%M') if user.last_login_at else 'Current Session' }}</span></div>
+              </div>
+              <div class="p-2 space-y-1">
+                <button type="button" onclick="openAccountModal()"
+                  class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition">
+                  <i data-lucide="user-cog" class="w-3.5 h-3.5 text-indigo-500"></i>
+                  <span>Account Details &amp; Profile Photo</span>
+                </button>
+                {% if is_admin %}
+                <a href="/admin#db-explorer"
+                  class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition">
+                  <i data-lucide="database" class="w-3.5 h-3.5 text-emerald-500"></i>
+                  <span>Database Explorer (Live Data)</span>
+                </a>
+                {% endif %}
+                <button type="button" onclick="signOut()"
+                  class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-semibold transition">
+                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Page Header -->
+      <!-- Page Header (Breadcrumbs + Title on Pure White) -->
       <header class="bg-white dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">{% block page_title %}Dashboard{% endblock %}</h1>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-[11px] text-slate-400 mb-0.5">
+            <a href="/dashboard" class="hover:text-slate-700">ZenoStock</a>
+            {% for label, link in breadcrumbs %}
+              <span>/</span>
+              {% if link %}<a href="{{ link }}" class="hover:text-slate-700">{{ label }}</a>
+              {% else %}<span class="text-slate-600 dark:text-slate-300 font-medium">{{ label }}</span>{% endif %}
+            {% endfor %}
+          </nav>
+          <h1 class="text-lg font-display font-bold tracking-tight text-slate-900 dark:text-white">{% block page_title %}Dashboard{% endblock %}</h1>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{% block page_subtitle %}Real-time inventory visibility{% endblock %}</p>
         </div>
         <div class="flex items-center gap-2">
@@ -265,10 +342,74 @@
         </div>
       </header>
 
-      <!-- Standardized 24px (p-6) Page Body -->
-      <main class="flex-1 p-6 max-w-7xl w-full mx-auto">
+      <!-- Standardized 24px (p-6) Pure White Page Body -->
+      <main class="flex-1 p-6 max-w-7xl w-full mx-auto bg-white dark:bg-slate-950">
         {% block content %}{% endblock %}
       </main>
+    </div>
+  </div>
+
+  <!-- Account Details & Profile Picture Modal -->
+  <div id="account-modal" onclick="if(event.target===this) closeModal('account-modal')"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div>
+          <h3 class="font-display text-base font-bold text-slate-900 dark:text-white">Account Details &amp; Profile Photo</h3>
+          <p class="text-[11px] text-slate-500">Manage your avatar, contact email, and identity</p>
+        </div>
+        <button type="button" onclick="closeModal('account-modal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+
+      <form id="account-profile-form" class="space-y-4 text-xs">
+        <div class="flex items-center gap-4">
+          <div class="relative shrink-0">
+            <img id="acct-avatar-preview" src="{{ user.avatar_url or '' }}" alt="Profile preview"
+              class="w-16 h-16 rounded-full object-cover border-2 border-slate-200 dark:border-slate-700 {{ '' if user.avatar_url else 'hidden' }}" />
+            <div id="acct-avatar-fallback"
+              class="w-16 h-16 rounded-full bg-slate-900 text-white flex items-center justify-center text-xl font-bold {{ 'hidden' if user.avatar_url else '' }}">
+              {{ user.full_name[:1]|upper }}
+            </div>
+          </div>
+          <div class="flex-1 space-y-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold cursor-pointer hover:bg-slate-50">
+              <i data-lucide="camera" class="w-3.5 h-3.5 text-rose-500"></i>
+              <span>Upload Picture</span>
+              <input id="acct-avatar-file" type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(this)" />
+            </label>
+            <button type="button" onclick="setAvatarValue('')" class="ml-2 text-[11px] text-slate-400 hover:text-rose-600">Reset</button>
+            <div class="flex items-center gap-1.5 pt-1">
+              <span class="text-[10px] text-slate-400">Presets:</span>
+              {% for bg_hex in ['#EF4444', '#0F172A', '#4F46E5', '#0D9488', '#D97706'] %}
+              <button type="button" onclick="pickPresetAvatar('{{ bg_hex }}', '{{ user.full_name[:1]|upper }}')"
+                class="w-5 h-5 rounded-full border border-white shadow-xs" style="background:{{ bg_hex }};" title="Avatar style"></button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <input type="hidden" id="acct-avatar-url" value="{{ user.avatar_url or '' }}" />
+
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+          <input id="acct-fullname" type="text" required value="{{ user.full_name }}"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Work Email</label>
+          <input id="acct-email" type="email" required value="{{ user.email }}"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px]">
+          <div><span class="text-slate-400">Username:</span> <strong class="font-mono">@{{ user.username }}</strong></div>
+          <div><span class="text-slate-400">Role:</span> <strong>{{ user.role.value }}</strong></div>
+          <div><span class="text-slate-400">Organization:</span> <strong class="truncate">{{ company_name }}</strong></div>
+          <div><span class="text-slate-400">2FA:</span> <strong>{{ 'Enabled' if user.totp_enabled else 'Disabled' }}</strong></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="closeModal('account-modal')" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-[#EF4444] hover:bg-rose-600 text-white font-semibold">Save Account Details</button>
+        </div>
+      </form>
     </div>
   </div>
 

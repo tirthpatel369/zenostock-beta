@@ -1,10 +1,12 @@
 """Authentication and Admin user management API endpoints."""
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client_ip, get_current_user, get_tenant_org_id, require_roles, verify_csrf
 from app.core.config import get_settings
+from app.core.exceptions import ConflictError, ValidationError
 from app.core.security import create_session_token
 from app.db.session import get_db
 from app.models.user import PRIVILEGED_ADMIN_ROLES, User, UserRole
@@ -12,6 +14,7 @@ from app.schemas.auth import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
+    ProfileUpdateRequest,
     RegisterRequest,
     ResetPasswordRequest,
     TotpVerifyRequest,
@@ -162,6 +165,44 @@ def logout(
 
 @router.get("/auth/me", response_model=UserOut)
 def get_me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
+@router.patch("/auth/profile", response_model=UserOut)
+def update_my_profile(
+    payload: ProfileUpdateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(verify_csrf),
+) -> User:
+    """Update the signed-in user's name, email, or profile picture."""
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name.strip()
+    if payload.email is not None:
+        new_email = str(payload.email).strip().lower()
+        existing = db.scalar(select(User).where(User.email == new_email, User.id != current_user.id))
+        if existing is not None:
+            raise ConflictError("Another account is already using that email address.")
+        current_user.email = new_email
+    if payload.avatar_url is not None:
+        av = payload.avatar_url.strip()
+        if av and not (
+            av.startswith(("https://", "http://", "/", "data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,", "data:image/svg+xml;"))
+        ):
+            raise ValidationError("Avatar URL must be a safe http(s) URL, relative image path, or PNG/JPEG/WEBP/SVG data image.")
+        current_user.avatar_url = av
+
+    auth_service.record_audit_log(
+        db,
+        action="PROFILE_UPDATED",
+        resource_type="user",
+        resource_id=current_user.id,
+        details=f"User '{current_user.username}' updated account profile details",
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

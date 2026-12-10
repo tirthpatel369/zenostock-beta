@@ -16,6 +16,50 @@
 {% endblock %}
 
 {% block content %}
+<!-- Top Split Overview: Sales Activity + Inventory Summary (Pure White) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+  <div class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white">Sales &amp; Order Activity</h2>
+      <a href="/orders" class="text-[11px] font-semibold text-[#EF4444] hover:underline">Manage Orders &rarr;</a>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <a href="/orders?tab=sales" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-sky-300 transition text-center bg-white dark:bg-slate-950/40">
+        <div class="font-mono text-2xl font-bold text-sky-600 tabular-nums">{{ analytics.orders_to_pack_count }}</div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">Ready to Pack</div>
+      </a>
+      <a href="/orders?tab=purchase" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-rose-300 transition text-center bg-white dark:bg-slate-950/40">
+        <div class="font-mono text-2xl font-bold text-[#EF4444] tabular-nums">{{ analytics.open_receipts_count }}</div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">To Be Received</div>
+      </a>
+      <a href="/movements" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-emerald-300 transition text-center bg-white dark:bg-slate-950/40">
+        <div class="font-mono text-2xl font-bold text-emerald-600 tabular-nums">{{ analytics.todays_transfers }}</div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">Today's Moves</div>
+      </a>
+      <a href="/inventory" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-300 transition text-center bg-white dark:bg-slate-950/40">
+        <div class="font-mono text-2xl font-bold text-indigo-600 tabular-nums">{{ analytics.total_active_skus }}</div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">Active SKUs</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between">
+    <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white mb-3">Inventory Summary</h2>
+    <div class="space-y-2.5 text-xs">
+      {% set ns_units = namespace(total=0) %}
+      {% for cat in analytics.stock_by_category %}{% set ns_units.total = ns_units.total + cat.total_units %}{% endfor %}
+      <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Quantity In Hand</span>
+        <span class="font-mono text-base font-bold text-slate-900 dark:text-white tabular-nums">{{ ns_units.total }}</span>
+      </div>
+      <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Low Stock Items</span>
+        <a href="/inventory?low_stock=true" class="font-mono text-base font-bold text-[#EF4444] tabular-nums hover:underline">{{ analytics.low_stock_count }}</a>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Row 1: Odoo Operational Pipeline Cards (3 Columns) -->
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
   <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 border-l-4 border-l-emerald-500 p-4 flex items-center justify-between gap-4">

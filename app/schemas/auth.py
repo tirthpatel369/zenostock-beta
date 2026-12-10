@@ -58,6 +58,12 @@ class TotpVerifyRequest(BaseModel):
     code: str = Field(..., min_length=6, max_length=12)
 
 
+class ProfileUpdateRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    email: EmailStr | None = None
+    avatar_url: str | None = Field(default=None, max_length=100000)
+
+
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
@@ -82,6 +88,7 @@ class UserOut(BaseModel):
     organization_id: int | None = None
     is_active: bool
     email_verified: bool = True
+    avatar_url: str = ""
     totp_enabled: bool = False
     failed_login_attempts: int = 0
     locked_until: datetime | None = None

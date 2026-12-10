@@ -365,8 +365,75 @@
       });
     }
 
+    const acctForm = document.getElementById("account-profile-form");
+    if (acctForm) {
+      acctForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        try {
+          await apiRequest("/api/v1/auth/profile", {
+            method: "PATCH",
+            body: {
+              full_name: document.getElementById("acct-fullname").value.trim(),
+              email: document.getElementById("acct-email").value.trim(),
+              avatar_url: document.getElementById("acct-avatar-url").value.trim(),
+            },
+          });
+          showToast("Account details saved");
+          setTimeout(() => window.location.reload(), 450);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    }
+
     if (window.lucide) {
       window.lucide.createIcons();
     }
   });
+
+  window.openAccountModal = function () {
+    openModal("account-modal");
+  };
+
+  window.setAvatarValue = function (val) {
+    const inp = document.getElementById("acct-avatar-url");
+    const img = document.getElementById("acct-avatar-preview");
+    const fallback = document.getElementById("acct-avatar-fallback");
+    if (inp) inp.value = val;
+    if (val && img && fallback) {
+      img.src = val;
+      img.classList.remove("hidden");
+      fallback.classList.add("hidden");
+    } else if (img && fallback) {
+      img.classList.add("hidden");
+      fallback.classList.remove("hidden");
+    }
+  };
+
+  window.pickPresetAvatar = function (bgHex, initial) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="64" fill="${bgHex}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-weight="700" font-size="54">${initial || "Z"}</text></svg>`;
+    setAvatarValue(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
+  };
+
+  window.handleAvatarUpload = function (input) {
+    if (!input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const img = new Image();
+      img.onload = function () {
+        const size = 160;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        setAvatarValue(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(input.files[0]);
+  };
 })();
