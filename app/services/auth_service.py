@@ -617,3 +617,162 @@ def verify_user_email_token(db: Session, *, token: str, ip_address: str | None =
     db.commit()
     db.refresh(user)
     return user
+
+
+def _build_unique_username(db: Session, email: str) -> str:
+    raw_prefix = re.sub(r"[^a-zA-Z0-9_.-]+", "_", email.split("@")[0]).strip("_.-") or "user"
+    base_username = raw_prefix.lower()[:48]
+    candidate = base_username
+    suffix = 1
+    while db.scalar(select(User.id).where(User.username == candidate)) is not None:
+        suffix += 1
+        candidate = f"{base_username[:42]}_{suffix}"
+    return candidate
+
+
+def authenticate_or_create_google_user(
+    db: Session,
+    *,
+    google_sub: str,
+    email: str,
+    full_name: str,
+    avatar_url: str = "",
+    account_type: str = "business",
+    ip_address: str | None = None,
+) -> User:
+    """Authenticate an existing account or provision a non-admin Staff/Customer account via Google OAuth."""
+    sub = google_sub.strip()
+    norm_email = email.strip().lower()
+    if not sub or not norm_email:
+        raise AuthenticationError("Google account did not provide a valid identifier and email.")
+
+    safe_avatar = avatar_url.strip() if avatar_url and avatar_url.strip().startswith("https://") else ""
+    display_name = (full_name or norm_email.split("@")[0]).strip()[:120]
+
+    try:
+        user = db.scalar(
+            select(User).where(
+                or_(
+                    User.google_sub == sub,
+                    func.lower(User.email) == norm_email,
+                )
+            )
+        )
+
+        if user is not None:
+            if user.locked_until is not None:
+                locked_at = user.locked_until
+                if locked_at.tzinfo is None:
+                    locked_at = locked_at.replace(tzinfo=timezone.utc)
+                if locked_at > utc_now():
+                    record_audit_log(
+                        db,
+                        action="LOGIN_BLOCKED_LOCKED",
+                        resource_type="auth",
+                        details=f"Locked account '{user.username}' attempted Google sign-in",
+                        user=user,
+                        resource_id=user.id,
+                        ip_address=ip_address,
+                    )
+                    db.commit()
+                    raise AuthenticationError(
+                        "Account temporarily locked. Try again later or contact an administrator."
+                    )
+
+            if not user.is_active:
+                record_audit_log(
+                    db,
+                    action="LOGIN_BLOCKED_INACTIVE",
+                    resource_type="auth",
+                    details="Inactive user attempted Google sign-in",
+                    user=user,
+                    resource_id=user.id,
+                    ip_address=ip_address,
+                )
+                db.commit()
+                raise AuthenticationError("This account has been deactivated. Contact an administrator.")
+
+            if user.google_sub and user.google_sub != sub:
+                record_audit_log(
+                    db,
+                    action="GOOGLE_OAUTH_MISMATCH",
+                    resource_type="security",
+                    details=f"Google subject mismatch for '{user.email}'",
+                    user=user,
+                    resource_id=user.id,
+                    ip_address=ip_address,
+                )
+                db.commit()
+                raise AuthenticationError("Google account mismatch for this email address.")
+
+            if not user.google_sub:
+                user.google_sub = sub
+            if not user.email_verified:
+                user.email_verified = True
+            if not user.avatar_url and safe_avatar:
+                user.avatar_url = safe_avatar
+
+            user.failed_login_attempts = 0
+            user.locked_until = None
+            user.last_login_at = utc_now()
+            user.last_login_ip = ip_address
+
+            record_audit_log(
+                db,
+                action="GOOGLE_OAUTH_LOGIN",
+                resource_type="auth",
+                resource_id=user.id,
+                details=f"User '{user.username}' signed in with Google (role: {user.role.value})",
+                user=user,
+                ip_address=ip_address,
+            )
+            db.commit()
+            db.refresh(user)
+            return user
+
+        # New user: never grant Admin privileges automatically
+        default_org = db.scalar(select(Organization).order_by(Organization.id.asc()))
+        assigned_role = UserRole.CUSTOMER if account_type == "customer" else UserRole.STAFF
+        org_id = None if assigned_role == UserRole.CUSTOMER else (default_org.id if default_org else None)
+        username = _build_unique_username(db, norm_email)
+
+        user = User(
+            username=username,
+            email=norm_email,
+            full_name=display_name,
+            # Store an unguessable random Argon2id hash; never store or request Google passwords
+            password_hash=hash_password(secrets.token_urlsafe(36)),
+            role=assigned_role,
+            organization_id=org_id,
+            is_active=True,
+            email_verified=True,
+            auth_provider="google",
+            google_sub=sub,
+            avatar_url=safe_avatar,
+            last_login_at=utc_now(),
+            last_login_ip=ip_address,
+        )
+        db.add(user)
+        db.flush()
+
+        record_audit_log(
+            db,
+            action="GOOGLE_OAUTH_REGISTER",
+            resource_type="auth",
+            resource_id=user.id,
+            details=f"Registered new Google user '{user.username}' with default role {user.role.value}",
+            user=user,
+            ip_address=ip_address,
+        )
+        db.commit()
+        db.refresh(user)
+        return user
+    except AuthenticationError:
+        raise
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError("An account with this Google profile or email already exists.") from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Database error during Google OAuth sign-in")
+        raise RuntimeError("Authentication failed due to a database error.") from exc

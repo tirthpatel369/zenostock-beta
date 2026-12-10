@@ -29,6 +29,9 @@ services:
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       SECRET_KEY: ${SECRET_KEY:-change-this-to-a-long-random-secret-key-at-least-32-chars}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ims_user}:${POSTGRES_PASSWORD:-ims_secure_password}@db:5432/${POSTGRES_DB:-ims_db}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
     ports:
       - "8000:8000"
     command: >

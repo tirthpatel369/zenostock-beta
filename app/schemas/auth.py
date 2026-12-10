@@ -77,6 +77,11 @@ class VerifyEmailRequest(BaseModel):
     token: str = Field(..., min_length=8, max_length=128)
 
 
+class GoogleTokenLoginRequest(BaseModel):
+    credential: str = Field(..., min_length=16, max_length=8192)
+    account_type: Literal["business", "customer"] = "business"
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -88,6 +93,7 @@ class UserOut(BaseModel):
     organization_id: int | None = None
     is_active: bool
     email_verified: bool = True
+    auth_provider: str = "local"
     avatar_url: str = ""
     totp_enabled: bool = False
     failed_login_attempts: int = 0

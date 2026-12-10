@@ -139,6 +139,9 @@ def login_page(
             "app_name": get_settings().APP_NAME,
             "mode": "login",
             "account_type": "customer" if type == "customer" else "business",
+            "google_client_id": get_settings().GOOGLE_CLIENT_ID,
+            "google_oauth_enabled": bool(get_settings().GOOGLE_CLIENT_ID and get_settings().GOOGLE_CLIENT_SECRET),
+            "oauth_error": request.query_params.get("oauth_error", ""),
         },
     )
 
@@ -163,6 +166,9 @@ def register_page(
             "app_name": get_settings().APP_NAME,
             "mode": "register",
             "account_type": "customer" if type == "customer" else "business",
+            "google_client_id": get_settings().GOOGLE_CLIENT_ID,
+            "google_oauth_enabled": bool(get_settings().GOOGLE_CLIENT_ID and get_settings().GOOGLE_CLIENT_SECRET),
+            "oauth_error": request.query_params.get("oauth_error", ""),
         },
     )
 

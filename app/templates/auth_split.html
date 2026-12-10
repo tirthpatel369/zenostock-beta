@@ -24,6 +24,9 @@
     };
   </script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  {% if google_client_id %}
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  {% endif %}
 </head>
 <body class="min-h-screen bg-white text-slate-900 font-sans antialiased">
   <div class="min-h-screen flex flex-col lg:flex-row lg:p-4 gap-4 bg-white">
@@ -151,7 +154,30 @@
           </div>
         </div>
 
-        <div id="auth-error" class="hidden mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+        <div id="auth-error" class="{% if not oauth_error %}hidden{% endif %} mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{{ oauth_error or '' }}</div>
+
+        <!-- Google OAuth 2.0 / OpenID Connect SSO -->
+        <div id="google-sso-block" class="mb-5">
+          <button type="button" id="google-sso-btn" onclick="startGoogleOAuth()"
+            class="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 text-slate-800 font-semibold text-sm shadow-2xs flex items-center justify-center gap-3 transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
+            <svg id="google-g-logo" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.21-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29A7.12 7.12 0 0 1 4.9 12c0-.8.14-1.56.37-2.29V6.62H1.29A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+            <svg id="google-sso-spinner" class="hidden w-4 h-4 animate-spin text-slate-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span id="google-sso-label">Continue with Google</span>
+          </button>
+          <div class="relative my-4 flex items-center">
+            <div class="flex-grow border-t border-slate-200"></div>
+            <span class="mx-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">or with email</span>
+            <div class="flex-grow border-t border-slate-200"></div>
+          </div>
+        </div>
 
         <!-- LOGIN FORM (Clean ID/Email + Password only) -->
         <form id="login-form" class="space-y-4 {% if mode == 'register' %}hidden{% endif %}">
@@ -376,8 +402,75 @@
     let pendingVerifyToken = "";
     let pendingRedirectUrl = "/dashboard";
 
+    let isGoogleAuthPending = false;
+    const GOOGLE_CLIENT_ID = {{ google_client_id | default('') | tojson }};
+    const GOOGLE_OAUTH_ENABLED = {{ google_oauth_enabled | default(false) | tojson }};
+
+    function startGoogleOAuth() {
+      if (isGoogleAuthPending) return;
+      const errBox = document.getElementById("auth-error");
+      if (!GOOGLE_OAUTH_ENABLED) {
+        errBox.textContent = "Google Sign-In requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET configured on the server (.env).";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      isGoogleAuthPending = true;
+      const btn = document.getElementById("google-sso-btn");
+      const logo = document.getElementById("google-g-logo");
+      const spinner = document.getElementById("google-sso-spinner");
+      const label = document.getElementById("google-sso-label");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      if (logo) logo.classList.add("hidden");
+      if (spinner) spinner.classList.remove("hidden");
+      if (label) label.textContent = "Connecting to Google...";
+      const url = `/api/v1/auth/google/login?account_type=${encodeURIComponent(currentAccountType)}&mode=${encodeURIComponent(currentAuthMode)}`;
+      window.location.href = url;
+    }
+
+    async function handleGoogleOneTap(response) {
+      if (isGoogleAuthPending || !response || !response.credential) return;
+      isGoogleAuthPending = true;
+      const errBox = document.getElementById("auth-error");
+      const btn = document.getElementById("google-sso-btn");
+      const label = document.getElementById("google-sso-label");
+      if (btn) btn.disabled = true;
+      if (label) label.textContent = "Signing in with Google...";
+      try {
+        const res = await fetch("/api/v1/auth/google/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            credential: response.credential,
+            account_type: currentAccountType,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Google authentication failed.");
+        window.location.href = data.redirect_to || "/dashboard";
+      } catch (err) {
+        isGoogleAuthPending = false;
+        if (btn) btn.disabled = false;
+        if (label) label.textContent = "Continue with Google";
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      }
+    }
+
+    window.addEventListener("load", () => {
+      if (GOOGLE_CLIENT_ID && window.google && window.google.accounts && window.google.accounts.id) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: handleGoogleOneTap,
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+        window.google.accounts.id.prompt();
+      }
+    });
+
     function hideAllAuthScreens() {
-      ["login-form", "register-form", "mfa-screen", "forgot-screen", "verify-pending-screen"].forEach((id) => {
+      ["login-form", "register-form", "mfa-screen", "forgot-screen", "verify-pending-screen", "google-sso-block"].forEach((id) => {
         document.getElementById(id).classList.add("hidden");
       });
       document.getElementById("auth-error").classList.add("hidden");
@@ -408,12 +501,14 @@
       const btnR = document.getElementById("btn-mode-register");
 
       if (mode === "register") {
+        document.getElementById("google-sso-block").classList.remove("hidden");
         regForm.classList.remove("hidden");
         heading.textContent = "Create Account";
         btnR.className = "px-3 py-1.5 rounded-md transition bg-white text-slate-900 shadow-xs";
         btnL.className = "px-3 py-1.5 rounded-md transition text-slate-500";
         document.getElementById("toggle-prompt").innerHTML = 'Already have an account? <a href="#" onclick="switchAuthMode(\'login\'); return false;" class="font-semibold text-[#0F766E] hover:underline">Sign In</a>';
       } else {
+        document.getElementById("google-sso-block").classList.remove("hidden");
         loginForm.classList.remove("hidden");
         heading.textContent = "Sign In";
         btnL.className = "px-3 py-1.5 rounded-md transition bg-white text-slate-900 shadow-xs";

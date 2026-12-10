@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = "ims_db"
     DATABASE_URL: str | None = None
 
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
