@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -15,6 +15,7 @@
         extend: {
           fontFamily: {
             display: ["'Plus Jakarta Sans'", "Inter", "sans-serif"],
+            serif: ["'Newsreader'", "Georgia", "serif"],
             sans: ["Inter", "system-ui", "sans-serif"],
             mono: ["'JetBrains Mono'", "monospace"],
           }
@@ -25,53 +26,82 @@
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
 </head>
 <body class="min-h-screen bg-white text-slate-900 font-sans antialiased">
-  <div class="min-h-screen flex flex-col lg:flex-row">
-    <!-- Left Architectural Brand Panel (45%) -->
-    <div class="lg:w-[45%] bg-gradient-to-br from-[#0F766E] via-[#115E59] to-[#0F172A] text-white p-8 sm:p-12 flex flex-col justify-between relative overflow-hidden">
-      <div>
-        <div class="flex items-center justify-between gap-3 mb-12">
+  <div class="min-h-screen flex flex-col lg:flex-row lg:p-4 gap-4 bg-white">
+    <!-- Left Warm Golden Amber Warehouse Shelving Brand Panel (45%) -->
+    <div class="lg:w-[45%] rounded-none lg:rounded-3xl bg-gradient-to-b from-[#F7D36A] via-[#F2C349] to-[#E9B93B] text-stone-900 p-8 sm:p-11 flex flex-col justify-between relative overflow-hidden min-h-[380px] lg:min-h-[calc(100vh-2rem)]">
+      <div class="relative z-10">
+        <div class="flex items-center justify-between gap-3 mb-10">
           <a href="/" class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
-              <i data-lucide="layers" class="w-4 h-4 text-teal-300"></i>
-            </div>
-            <span class="font-display font-extrabold text-lg tracking-tight">Zeno<span class="text-rose-400">Stock</span></span>
+            <img src="/static/images/favicon.svg" alt="ZenoStock Mark" class="w-8 h-8 rounded-lg shadow-xs" />
+            <span class="font-display font-extrabold text-lg tracking-tight text-stone-950">Zeno<span class="text-[#DC2626]">Stock</span></span>
           </a>
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-teal-100">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            India Cloud &middot; 99.98% Uptime
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/55 border border-amber-900/15 text-[11px] font-semibold text-stone-800 backdrop-blur-xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+            India Cloud &middot; Secure ERP
           </span>
         </div>
 
-        <div class="max-w-md space-y-6">
-          <h2 class="font-display text-3xl font-extrabold leading-tight">
-            One platform for <span class="text-amber-300">Business Operations</span> and <span class="text-teal-200">Customer Ordering</span>.
+        <div class="max-w-md space-y-5">
+          <div class="text-4xl font-serif leading-none text-stone-800/80 select-none">&ldquo;</div>
+          <h2 id="amber-slide-quote" class="font-serif text-3xl sm:text-[34px] font-medium leading-[1.18] tracking-tight text-stone-950 -mt-3">
+            With ZenoStock, you can actually organize your inventory.
           </h2>
-          <p class="text-sm text-teal-100/85 leading-relaxed">
-            Choose <strong>Business</strong> to manage warehouse SKUs, suppliers, stock movements, GST bills, and audit exports—or <strong>Customer</strong> to browse catalog stock, place orders, and download invoices.
+          <p id="amber-slide-sub" class="text-xs sm:text-sm text-stone-800/85 leading-relaxed">
+            Built for <strong>Business Teams</strong> managing multi-warehouse bins, GST invoicing &amp; audit exports — and <strong>Customers</strong> ordering directly from live stock.
           </p>
 
-          <div class="grid grid-cols-1 gap-3 pt-2">
-            <div class="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
-              <div class="flex items-center gap-2 text-xs font-bold text-amber-300 mb-1">
-                <i data-lucide="building-2" class="w-4 h-4"></i>
-                <span>Business Account</span>
-              </div>
-              <p class="text-xs text-teal-50/85">Full inventory catalog, Purchase &amp; Sales Orders, GST tax invoices, and multi-tab Excel/PDF exports.</p>
-            </div>
-            <div class="p-4 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs">
-              <div class="flex items-center gap-2 text-xs font-bold text-teal-200 mb-1">
-                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-                <span>Customer Account</span>
-              </div>
-              <p class="text-xs text-teal-50/85">Live stock availability, instant order placement, shipment tracking, and downloadable GST invoices.</p>
-            </div>
+          <!-- Clean Interactive Highlight Slide Dots -->
+          <div class="flex items-center gap-1.5 pt-1" role="tablist" aria-label="Platform highlights">
+            <button type="button" onclick="setAmberSlide(0)" class="amber-dot h-1.5 w-6 rounded-full bg-[#DC2626] transition-all"></button>
+            <button type="button" onclick="setAmberSlide(1)" class="amber-dot h-1.5 w-2 rounded-full border border-stone-800/40 bg-transparent transition-all"></button>
+            <button type="button" onclick="setAmberSlide(2)" class="amber-dot h-1.5 w-2 rounded-full border border-stone-800/40 bg-transparent transition-all"></button>
           </div>
         </div>
       </div>
 
-      <div class="mt-10 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-teal-100/70">
+      <!-- Detailed Warehouse Shelving & Boxes Line-Art SVG Illustration -->
+      <svg class="pointer-events-none select-none absolute inset-x-0 bottom-0 w-full h-[54%] opacity-55" viewBox="0 0 640 420" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="amberFade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#F2C349" stop-opacity="1"/>
+            <stop offset="28%" stop-color="#F2C349" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <!-- Isometric Perspective Warehouse Rack Shelves -->
+        <!-- Vertical upright beams -->
+        <path d="M55 60 L55 420 M72 68 L72 420 M245 28 L245 420 M265 36 L265 420 M450 5 L450 420 M472 12 L472 420 M615 0 L615 420" stroke="#785312" stroke-width="2.4"/>
+        <!-- Shelf Level 1 (Upper) -->
+        <path d="M12 145 L635 48 M12 162 L635 66 M12 178 L635 84" stroke="#785312" stroke-width="2"/>
+        <!-- Boxes on Upper Shelf -->
+        <path d="M40 140 L40 96 L112 82 L152 94 L152 132 L80 147 Z" fill="#E3B132" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M40 96 L80 108 L152 94 M80 108 L80 147" stroke="#6E4A0E" stroke-width="1.5"/>
+        <path d="M168 126 L168 92 L222 82 L244 89 L244 118 L190 130 Z" fill="#ECC046" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M168 92 L190 99 L244 89 M190 99 L190 130" stroke="#6E4A0E" stroke-width="1.4"/>
+        <path d="M292 98 L292 50 L368 35 L414 48 L414 86 L336 102 Z" fill="#E3B132" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M292 50 L336 63 L414 48 M336 63 L336 102" stroke="#6E4A0E" stroke-width="1.5"/>
+        <path d="M482 68 L482 28 L556 14 L596 25 L596 58 L522 74 Z" fill="#ECC046" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M482 28 L522 40 L596 25 M522 40 L522 74" stroke="#6E4A0E" stroke-width="1.5"/>
+        <!-- Shelf Level 2 (Middle) -->
+        <path d="M10 278 L635 198 M10 296 L635 218" stroke="#785312" stroke-width="2.2"/>
+        <!-- Boxes on Middle Shelf -->
+        <path d="M110 264 L110 218 L175 208 L215 220 L215 256 L150 268 Z" fill="#DFAA28" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M110 218 L150 230 L215 220 M150 230 L150 268" stroke="#6E4A0E" stroke-width="1.6"/>
+        <path d="M276 244 L276 205 L335 197 L370 208 L370 238 L312 248 Z" fill="#ECC046" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M276 205 L312 216 L370 208 M312 216 L312 248" stroke="#6E4A0E" stroke-width="1.4"/>
+        <path d="M398 228 L398 178 L462 168 L508 182 L508 219 L444 231 Z" fill="#DFAA28" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M398 178 L444 192 L508 182 M444 192 L444 231" stroke="#6E4A0E" stroke-width="1.6"/>
+        <!-- Shelf Level 3 (Lower) -->
+        <path d="M10 398 L635 344 M10 416 L635 362" stroke="#785312" stroke-width="2.2"/>
+        <path d="M88 392 L88 345 L154 338 L194 349 L194 385 L128 394 Z" fill="#E3B132" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M88 345 L128 356 L194 349 M128 356 L128 394" stroke="#6E4A0E" stroke-width="1.5"/>
+        <path d="M300 374 L300 332 L372 325 L415 336 L415 367 L342 376 Z" fill="#DFAA28" stroke="#6E4A0E" stroke-width="1.8"/>
+        <path d="M300 332 L342 343 L415 336 M342 343 L342 376" stroke="#6E4A0E" stroke-width="1.5"/>
+        <rect x="0" y="0" width="640" height="420" fill="url(#amberFade)"/>
+      </svg>
+
+      <div class="relative z-10 mt-10 pt-4 border-t border-amber-900/15 flex items-center justify-between text-xs font-medium text-stone-800/80">
         <span>Argon2id Encrypted &middot; CSRF Protected</span>
-        <a href="/brochure" class="underline hover:text-white">View Product Brochure</a>
+        <a href="/brochure" class="underline hover:text-stone-950 font-semibold">View Product Brochure</a>
       </div>
     </div>
 
@@ -580,6 +610,34 @@
         setAccountType(currentAccountType);
       }
     });
+
+    const AMBER_SLIDES = [
+      {
+        quote: "With ZenoStock, you can actually organize your inventory.",
+        sub: "Built for Business Teams managing multi-warehouse bins, GST invoicing & audit exports — and Customers ordering directly from live stock.",
+      },
+      {
+        quote: "Track every warehouse shelf, bin transfer, and supplier receipt.",
+        sub: "Atomic inter-warehouse stock transfers prevent negative inventory while keeping batch numbers, weights, and containment zones synced.",
+      },
+      {
+        quote: "Role-based access, 2FA security, and instant Excel & PDF audits.",
+        sub: "Give Admins full control over system defaults, team permissions, and live PostgreSQL records from one unified workspace.",
+      },
+    ];
+
+    function setAmberSlide(idx) {
+      const s = AMBER_SLIDES[idx] || AMBER_SLIDES[0];
+      const qEl = document.getElementById("amber-slide-quote");
+      const sEl = document.getElementById("amber-slide-sub");
+      if (qEl) qEl.textContent = s.quote;
+      if (sEl) sEl.textContent = s.sub;
+      document.querySelectorAll(".amber-dot").forEach((dot, i) => {
+        dot.className = i === idx
+          ? "amber-dot h-1.5 w-6 rounded-full bg-[#DC2626] transition-all"
+          : "amber-dot h-1.5 w-2 rounded-full border border-stone-800/40 bg-transparent transition-all";
+      });
+    }
 
     setAccountType(currentAccountType);
     if (window.lucide) window.lucide.createIcons();
