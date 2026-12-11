@@ -4,7 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>
-    {% if page_key == 'about' %}About ZenoStock{% elif page_key == 'security' %}Enterprise Security{% elif page_key == 'help' %}Help Center &amp; Documentation{% elif page_key == 'privacy' %}Privacy Policy{% else %}Terms of Service{% endif %} — {{ app_name }}
+    {% if page_key == 'about' %}About ZenoStock
+    {% elif page_key == 'platform' %}Platform Overview
+    {% elif page_key == 'qr-tracking' %}QR &amp; Barcode Tracking
+    {% elif page_key == 'multi-warehouse' %}Multi-Warehouse Operations
+    {% elif page_key == 'features' %}Complete Features Directory
+    {% elif page_key == 'security' %}Enterprise Security
+    {% elif page_key == 'help' %}Help Center &amp; Documentation
+    {% elif page_key == 'privacy' %}Privacy Policy
+    {% else %}Terms of Service{% endif %} — {{ app_name }}
   </title>
   <meta name="description" content="ZenoStock IMS enterprise documentation, security architecture, privacy policy, and terms of service." />
   <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
@@ -23,11 +31,14 @@
         <img src="/static/images/favicon.svg" alt="ZenoStock Logo" class="w-8 h-8" />
         <span>Zeno<span class="text-[#E11D48]">Stock</span></span>
       </a>
-      <nav aria-label="Public navigation" class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-        <a href="/about" class="hover:text-slate-900 {% if page_key == 'about' %}text-slate-900 font-semibold{% endif %}">About</a>
-        <a href="/security" class="hover:text-slate-900 {% if page_key == 'security' %}text-slate-900 font-semibold{% endif %}">Security</a>
-        <a href="/help" class="hover:text-slate-900 {% if page_key == 'help' %}text-slate-900 font-semibold{% endif %}">Help Center</a>
+      <nav aria-label="Public navigation" class="hidden md:flex items-center gap-5 text-xs font-semibold text-slate-600">
+        <a href="/platform" class="hover:text-slate-900 {% if page_key == 'platform' %}text-slate-900 underline underline-offset-4{% endif %}">Platform</a>
+        <a href="/qr-tracking" class="hover:text-slate-900 {% if page_key == 'qr-tracking' %}text-slate-900 underline underline-offset-4{% endif %}">QR Tracking</a>
+        <a href="/multi-warehouse" class="hover:text-slate-900 {% if page_key == 'multi-warehouse' %}text-slate-900 underline underline-offset-4{% endif %}">Multi-Warehouse</a>
+        <a href="/features" class="hover:text-slate-900 {% if page_key == 'features' %}text-slate-900 underline underline-offset-4{% endif %}">Features</a>
+        <a href="/security" class="hover:text-slate-900 {% if page_key == 'security' %}text-slate-900 underline underline-offset-4{% endif %}">Security</a>
         <a href="/brochure" class="hover:text-slate-900">Brochure</a>
+        <a href="/help" class="hover:text-slate-900 {% if page_key == 'help' %}text-slate-900 underline underline-offset-4{% endif %}">Help</a>
       </nav>
       <div class="flex items-center gap-2">
         {% if user %}
@@ -40,7 +51,101 @@
   </header>
 
   <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 space-y-8">
-    {% if page_key == 'about' %}
+    {% if page_key == 'platform' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">Platform Architecture</span>
+        <h1 class="text-4xl font-extrabold tracking-tight">Every layer of inventory operations, unified.</h1>
+        <p class="text-base text-slate-600 leading-relaxed">
+          Currently tracking <strong>{{ total_skus }}</strong> active catalog SKUs across multi-warehouse zones, order workflows, and real-time financial reporting.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+        {% for title, desc, cta_href, cta_lbl in [
+          ('Inventory Catalog & HSN/GST Billing', 'Segmented stock filters, bin assignments, unit weights, containment storage requirements, and slide-over Stock IN/OUT adjustments.', '/inventory', 'Open Catalog Workspace'),
+          ('Purchasing & Sales Order Fulfillment', 'Create Purchase Orders from suppliers with partial/full receiving, and process Sales Orders with CGST/SGST tax invoices.', '/orders', 'Open Orders & Bills'),
+          ('Reports, Turnover & Audit Exports', 'Download 3-tab styled Excel (.xlsx) valuation workbooks, category pivots, and print-ready PDF audit sheets.', '/reports', 'Open Reports Studio'),
+          ('Role-Based Security & Admin Explorer', 'Granular RBAC across Super Admin, Owner, Admin, Manager, Staff, Auditor, and Customer with Google Sign-In, 2FA, and live PostgreSQL inspection.', '/admin', 'Open Admin Control')
+        ] %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between gap-4">
+          <div class="space-y-2">
+            <h2 class="font-bold text-base text-slate-900">{{ title }}</h2>
+            <p class="text-slate-600 text-xs leading-relaxed">{{ desc }}</p>
+          </div>
+          <a href="{{ cta_href }}" class="inline-flex items-center gap-1 text-xs font-semibold text-[#E11D48] hover:underline">{{ cta_lbl }} &rarr;</a>
+        </div>
+        {% endfor %}
+      </div>
+
+    {% elif page_key == 'qr-tracking' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-[#0F766E]">QR &amp; Barcode Engine</span>
+        <h1 class="text-4xl font-extrabold tracking-tight">Scan rack labels. Verify stock in milliseconds.</h1>
+        <p class="text-base text-slate-600 leading-relaxed">
+          Every SKU generates a standardized <code class="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-xs">ZENO:&lt;SKU&gt;</code> QR tag with printable warehouse shelf sheets and instant lookup.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for p in preview_products %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4">
+          <div class="space-y-1 min-w-0">
+            <div class="font-mono text-xs font-bold text-indigo-600">ZENO:{{ p.sku }}</div>
+            <div class="font-bold text-sm text-slate-900 truncate">{{ p.name }}</div>
+            <div class="text-xs text-slate-500">Bin {{ p.warehouse_bin }} &middot; HSN {{ p.hsn_code }} &middot; Stock: {{ p.current_stock }}</div>
+          </div>
+          <a href="/inventory/labels" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold shrink-0">Print Labels</a>
+        </div>
+        {% endfor %}
+      </div>
+
+    {% elif page_key == 'multi-warehouse' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">Multi-Warehouse Hub</span>
+        <h1 class="text-4xl font-extrabold tracking-tight">Regional Hubs &amp; Atomic Stock Transfers</h1>
+        <p class="text-base text-slate-600 leading-relaxed">
+          Track location availability separately across Standard Shelves, Anchored Containment, Magnetic Shielded Cells, and Climate Controlled vaults with zero negative-stock drift.
+        </p>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {% for wh in warehouses %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">{{ wh.code }}</span>
+            <span class="text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">{{ wh.zone_type or 'Standard Shelves' }}</span>
+          </div>
+          <h2 class="font-bold text-base text-slate-900">{{ wh.name }}</h2>
+          <p class="text-xs text-slate-500">{{ wh.city }} &middot; Capacity: {{ wh.capacity_units or 1000 }} units</p>
+        </div>
+        {% endfor %}
+      </div>
+      <div>
+        <a href="/warehouses" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">Open Warehouse &amp; Transfers Console &rarr;</a>
+      </div>
+
+    {% elif page_key == 'features' %}
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-widest text-[#E11D48]">Capabilities</span>
+        <h1 class="text-4xl font-extrabold tracking-tight">Complete ZenoStock Feature Directory</h1>
+        <p class="text-base text-slate-600">All modules built into ZenoStock IMS for teams, warehouses, auditors, and portal customers.</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 text-xs">
+        {% for cat_title, cat_items in [
+          ('Purchasing', ['Purchase orders', 'Partial & full receives', 'Vendor management']),
+          ('Warehousing', ['Multi-warehouse control', 'Transfer order tracking', 'Storage zones & bins']),
+          ('Order Fulfillment', ['Sales dispatches', 'Delivery & GST bills', 'Containment & weights']),
+          ('Inventory Control', ['HSN & GST categories', 'Serial & batch tracking', 'QR & barcode labels']),
+          ('Order Management', ['B2B Customer Portal', 'Tax invoicing (CGST/SGST)', 'Sales return adjustments']),
+          ('Automation & Analytics', ['Low-stock alert thresholds', '3-tab Excel & PDF exports', 'Live PostgreSQL explorer'])
+        ] %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+          <div class="font-bold text-sm text-slate-900">{{ cat_title }}</div>
+          <ul class="space-y-1.5 text-slate-600 list-disc list-inside">
+            {% for li in cat_items %}<li>{{ li }}</li>{% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+
+    {% elif page_key == 'about' %}
       <div class="space-y-4">
         <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">About ZenoStock</span>
         <h1 class="text-4xl font-extrabold tracking-tight">Smart Inventory. Complete Control.</h1>

@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -19,6 +19,7 @@
         extend: {
           fontFamily: {
             display: ["'Plus Jakarta Sans'", "Inter", "sans-serif"],
+            serif: ["'Newsreader'", "Georgia", "serif"],
             sans: ["Inter", "system-ui", "sans-serif"],
             mono: ["'JetBrains Mono'", "monospace"],
           },
@@ -27,6 +28,9 @@
     };
   </script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  {% if google_client_id %}
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  {% endif %}
   <style>
     *:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
     .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -61,10 +65,11 @@
         <span class="font-display font-extrabold text-lg tracking-tight text-slate-900">Zeno<span class="text-[#E11D48]">Stock</span></span>
       </a>
 
-      <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-7 text-xs font-semibold text-slate-600">
-        <a href="#platform" class="hover:text-slate-900 transition">Platform</a>
-        <a href="#qr-demo" class="hover:text-slate-900 transition">QR Tracking</a>
-        <a href="#warehouses" class="hover:text-slate-900 transition">Multi-Warehouse</a>
+      <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-600">
+        <a href="/platform" class="hover:text-slate-900 transition">Platform</a>
+        <a href="/qr-tracking" class="hover:text-slate-900 transition">QR Tracking</a>
+        <a href="/multi-warehouse" class="hover:text-slate-900 transition">Multi-Warehouse</a>
+        <a href="/features" class="hover:text-slate-900 transition">Features</a>
         <a href="/security" class="hover:text-slate-900 transition">Security</a>
         <a href="/brochure" class="hover:text-slate-900 transition">Brochure</a>
         <a href="/help" class="hover:text-slate-900 transition">Help</a>
@@ -76,13 +81,16 @@
             class="px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
             Open {{ 'Customer Portal' if user.role.value == 'Customer' else 'Workspace' }} &rarr;
           </a>
+          <button type="button" onclick="homeSignOut()" class="px-3.5 py-2 rounded-full border border-slate-200 hover:border-slate-400 text-xs font-semibold text-slate-700 transition">
+            Sign Out
+          </button>
         {% else %}
-          <a href="/login?type=customer" class="hidden sm:inline-flex px-3.5 py-2 rounded-full border border-slate-200 hover:border-slate-400 text-xs font-semibold text-slate-700 transition">
-            Customer Portal
+          <a href="#overview" class="hidden sm:inline-flex px-3.5 py-2 rounded-full border border-slate-200 hover:border-slate-400 text-xs font-semibold text-slate-700 transition">
+            Explore Platform
           </a>
           <a href="/login?type=business" class="px-3.5 py-2 text-xs font-semibold text-slate-800 hover:text-[#E11D48] transition">Sign In</a>
           <a href="/register" class="px-5 py-2 rounded-full bg-[#0B0F19] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition">
-            Start Free Trial
+            Create Account
           </a>
         {% endif %}
       </div>
@@ -90,8 +98,205 @@
   </header>
 
   <main>
-    <!-- Hero Section: Apple Spatial Clarity + Account Setup -->
-    <section class="relative overflow-hidden bg-[#FBFBFD] border-b border-slate-200/80">
+    <!-- Primary Entry: Embedded Split-Screen Login & Registration Section (Attached Above Home Page) -->
+    <section id="login-entry" class="bg-white border-b border-slate-200 py-6 lg:py-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <!-- Left Warm Golden Amber Warehouse Shelving Brand Panel (5 cols) -->
+          <div class="lg:col-span-5 rounded-3xl bg-gradient-to-b from-[#F7D36A] via-[#F2C349] to-[#E9B93B] text-stone-900 p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden min-h-[380px]">
+            <div class="relative z-10 space-y-5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/60 border border-amber-900/15 text-[11px] font-semibold text-stone-800">
+                  <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                  ZenoStock Cloud ERP
+                </span>
+                <a href="#overview" class="text-[11px] font-semibold text-stone-900 hover:underline">Overview &darr;</a>
+              </div>
+              <div class="text-4xl font-serif leading-none text-stone-800/80 select-none">&ldquo;</div>
+              <h2 id="entry-amber-quote" class="font-serif text-3xl font-medium leading-[1.18] tracking-tight text-stone-950 -mt-3">
+                With ZenoStock, you can actually organize your inventory.
+              </h2>
+              <p id="entry-amber-sub" class="text-xs sm:text-sm text-stone-800/85 leading-relaxed">
+                Sign in to manage multi-warehouse stock, QR shelf tracking, GST invoices, and audit exports — or place orders in the Customer Portal.
+              </p>
+              <div class="flex items-center gap-1.5 pt-1">
+                <button type="button" onclick="setEntrySlide(0)" class="entry-amber-dot h-1.5 w-6 rounded-full bg-[#DC2626] transition-all"></button>
+                <button type="button" onclick="setEntrySlide(1)" class="entry-amber-dot h-1.5 w-2 rounded-full border border-stone-800/40 bg-transparent transition-all"></button>
+                <button type="button" onclick="setEntrySlide(2)" class="entry-amber-dot h-1.5 w-2 rounded-full border border-stone-800/40 bg-transparent transition-all"></button>
+              </div>
+            </div>
+
+            <svg class="pointer-events-none select-none absolute inset-x-0 bottom-0 w-full h-[50%] opacity-55" viewBox="0 0 640 420" preserveAspectRatio="xMidYMax slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <linearGradient id="homeAmberFade" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#F2C349" stop-opacity="1"/>
+                  <stop offset="30%" stop-color="#F2C349" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M55 60 L55 420 M72 68 L72 420 M245 28 L245 420 M265 36 L265 420 M450 5 L450 420 M472 12 L472 420 M615 0 L615 420" stroke="#785312" stroke-width="2.4"/>
+              <path d="M12 145 L635 48 M12 162 L635 66 M12 178 L635 84" stroke="#785312" stroke-width="2"/>
+              <path d="M40 140 L40 96 L112 82 L152 94 L152 132 L80 147 Z" fill="#E3B132" stroke="#6E4A0E" stroke-width="1.8"/>
+              <path d="M292 98 L292 50 L368 35 L414 48 L414 86 L336 102 Z" fill="#E3B132" stroke="#6E4A0E" stroke-width="1.8"/>
+              <path d="M10 278 L635 198 M10 296 L635 218" stroke="#785312" stroke-width="2.2"/>
+              <path d="M110 264 L110 218 L175 208 L215 220 L215 256 L150 268 Z" fill="#DFAA28" stroke="#6E4A0E" stroke-width="1.8"/>
+              <path d="M398 228 L398 178 L462 168 L508 182 L508 219 L444 231 Z" fill="#DFAA28" stroke="#6E4A0E" stroke-width="1.8"/>
+              <path d="M10 398 L635 344 M10 416 L635 362" stroke="#785312" stroke-width="2.2"/>
+              <rect x="0" y="0" width="640" height="420" fill="url(#homeAmberFade)"/>
+            </svg>
+
+            <div class="relative z-10 mt-8 pt-4 border-t border-amber-900/15 flex items-center justify-between text-xs font-medium text-stone-800/85">
+              <span>{{ total_skus }} Live SKUs &middot; Encrypted Sessions</span>
+              <a href="/brochure" class="underline hover:text-stone-950 font-semibold">Product Brochure</a>
+            </div>
+          </div>
+
+          <!-- Right Auth Panel (7 cols): Full Sign In, Google SSO & Registration -->
+          <div class="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 flex items-center justify-center shadow-xs">
+            <div class="w-full max-w-md">
+              {% if user %}
+              <div class="mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <div class="font-bold text-emerald-950">Signed in as {{ user.full_name }}</div>
+                  <div class="text-emerald-800">{{ user.email }} &middot; Role: <strong>{{ user.role.value }}</strong></div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <a href="{{ '/portal' if user.role.value == 'Customer' else '/dashboard' }}"
+                    class="px-3.5 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">
+                    Open {{ 'Portal' if user.role.value == 'Customer' else 'Dashboard' }} &rarr;
+                  </a>
+                  <button type="button" onclick="homeSignOut()" class="px-3 py-2 rounded-lg border border-emerald-300 text-emerald-900 font-semibold hover:bg-emerald-100">
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+              {% endif %}
+
+              <!-- Business vs Customer Portal Selector -->
+              <div class="mb-4">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Select Portal Type</div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button type="button" id="entry-btn-biz" onclick="setEntryAccountType('business')"
+                    class="p-3 rounded-xl border-2 border-[#E11D48] bg-rose-50/40 text-left transition-all duration-200">
+                    <div class="flex items-center gap-2 text-xs font-bold text-slate-900">
+                      <i data-lucide="building-2" class="w-4 h-4"></i>
+                      <span>Business</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Warehouse &amp; Billing</div>
+                  </button>
+                  <button type="button" id="entry-btn-cust" onclick="setEntryAccountType('customer')"
+                    class="p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 text-left transition-all duration-200">
+                    <div class="flex items-center gap-2 text-xs font-bold">
+                      <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                      <span>Customer</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Browse &amp; Place Orders</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Header + Mode Tabs -->
+              <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-200">
+                <div>
+                  <h1 id="entry-heading" class="font-display text-2xl font-extrabold text-slate-900 tracking-tight">Sign In</h1>
+                  <p id="entry-sub" class="text-xs text-slate-500 mt-0.5">Access Business Inventory &amp; Billing Workspace</p>
+                </div>
+                <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+                  <button type="button" id="entry-tab-login" onclick="switchEntryMode('login')" class="px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-xs transition">Sign In</button>
+                  <button type="button" id="entry-tab-register" onclick="switchEntryMode('register')" class="px-3 py-1.5 rounded-md text-slate-500 transition">Register</button>
+                </div>
+              </div>
+
+              <div id="entry-error" class="{% if not oauth_error %}hidden{% endif %} mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{{ oauth_error or '' }}</div>
+
+              <!-- Continue with Google -->
+              <div id="entry-google-wrap" class="mb-4">
+                <button type="button" id="entry-google-btn" onclick="startEntryGoogleOAuth()"
+                  class="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 text-slate-800 font-semibold text-sm shadow-2xs flex items-center justify-center gap-3 transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed">
+                  <svg id="entry-g-logo" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.21-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.27 14.29A7.12 7.12 0 0 1 4.9 12c0-.8.14-1.56.37-2.29V6.62H1.29A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.98-3.09z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                  </svg>
+                  <svg id="entry-g-spinner" class="hidden w-4 h-4 animate-spin text-slate-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                  </svg>
+                  <span id="entry-g-label">Continue with Google</span>
+                </button>
+                <div class="relative my-3.5 flex items-center">
+                  <div class="flex-grow border-t border-slate-200"></div>
+                  <span class="mx-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">or with email</span>
+                  <div class="flex-grow border-t border-slate-200"></div>
+                </div>
+              </div>
+
+              <!-- Entry Sign In Form -->
+              <form id="entry-login-form" class="space-y-3.5">
+                <div>
+                  <label for="el-username" class="block text-xs font-semibold text-slate-700 mb-1">Username or Email Address</label>
+                  <input id="el-username" type="text" required autocomplete="username" placeholder="you@company.com or username"
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-slate-900 outline-none" />
+                </div>
+                <div>
+                  <label for="el-password" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                  <input id="el-password" type="password" required autocomplete="current-password" placeholder="Enter your password"
+                    class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-slate-900 outline-none" />
+                </div>
+                <div id="el-totp-wrap" class="hidden">
+                  <label for="el-totp" class="block text-xs font-semibold text-slate-700 mb-1">Authenticator 2FA Code</label>
+                  <input id="el-totp" type="text" maxlength="6" inputmode="numeric" placeholder="6-digit code"
+                    class="w-full px-3.5 py-2 rounded-lg border border-slate-300 text-sm font-mono tracking-widest outline-none" />
+                </div>
+                <div class="flex items-center justify-between text-[11px]">
+                  <a href="/login" class="font-medium text-slate-500 hover:text-slate-900">Forgot password / MFA options</a>
+                  <button type="button" onclick="document.getElementById('el-totp-wrap').classList.toggle('hidden')" class="font-medium text-slate-500 hover:text-[#0F766E]">Using MFA?</button>
+                </div>
+                <button type="submit" id="el-submit" class="w-full py-2.5 px-4 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition">
+                  Sign In
+                </button>
+              </form>
+
+              <!-- Entry Quick Register Form -->
+              <form id="entry-register-form" class="hidden space-y-3" autocomplete="off">
+                <div id="er-company-wrap">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Company / Store Name *</label>
+                  <input id="er-company" type="text" required placeholder="Vance Retail Pvt. Ltd."
+                    class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input id="er-fullname" type="text" required placeholder="Full Name *"
+                    class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+                  <div class="flex">
+                    <span class="inline-flex items-center px-2 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-xs font-mono">+91</span>
+                    <input id="er-phone" type="tel" required placeholder="9876543210"
+                      class="w-full px-3 py-2 rounded-r-lg border border-slate-300 text-sm font-mono outline-none" />
+                  </div>
+                </div>
+                <input id="er-email" type="email" required autocomplete="off" placeholder="Work Email Address *"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+                <input id="er-password" type="password" required minlength="8" autocomplete="new-password" placeholder="Password (min 8 chars) *"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+                <button type="submit" id="er-submit" class="w-full py-2.5 px-4 rounded-lg bg-[#E11D48] hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition">
+                  Create Business Account
+                </button>
+              </form>
+
+              <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <a href="#overview" class="font-semibold text-slate-700 hover:text-slate-950 inline-flex items-center gap-1">
+                  <span>Explore Platform Overview</span>
+                  <span>&darr;</span>
+                </a>
+                <a href="/login?switch=1" class="text-indigo-600 font-semibold hover:underline">Full Auth Portal &rarr;</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Attached Home Overview Below Login Section -->
+    <section id="overview" class="relative overflow-hidden bg-[#FBFBFD] border-b border-slate-200/80">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-16 lg:pt-20 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <!-- Left Story -->
         <div class="lg:col-span-6 space-y-6 reveal in-view">
@@ -109,11 +314,11 @@
           </p>
 
           <div class="flex flex-wrap items-center gap-3 pt-1">
-            <a href="/login?type=business" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0B0F19] hover:bg-slate-800 text-white text-sm font-semibold shadow-md transition">
+            <a href="/login?type=business&switch=1" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#0B0F19] hover:bg-slate-800 text-white text-sm font-semibold shadow-md transition">
               <span>Business Sign In</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </a>
-            <a href="/login?type=customer" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-sm font-semibold transition">
+            <a href="/login?type=customer&switch=1" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-sm font-semibold transition">
               <i data-lucide="shopping-bag" class="w-4 h-4 text-[#0F766E]"></i>
               <span>Customer Order Portal</span>
             </a>
@@ -143,16 +348,16 @@
 
             <div id="hero-err" class="hidden mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
 
-            <form id="hero-signup-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <form id="hero-signup-form" autocomplete="off" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div id="hero-company-wrap" class="relative sm:col-span-2">
-                <input id="h-company" type="text" required aria-label="Company or Store Name" placeholder="Company / Store Name"
+                <input id="h-company" name="trial_company" type="text" required autocomplete="organization" aria-label="Company or Store Name" placeholder="Company / Store Name"
                   class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
               </div>
-              <input id="h-fullname" type="text" required aria-label="Full Name" placeholder="Your Full Name"
+              <input id="h-fullname" name="trial_fullname" type="text" required autocomplete="name" aria-label="Full Name" placeholder="Your Full Name"
                 class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
-              <input id="h-email" type="email" required aria-label="Email Address" placeholder="Work Email"
+              <input id="h-email" name="trial_email" type="email" required autocomplete="off" aria-label="Email Address" placeholder="Work Email"
                 class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
-              <input id="h-password" type="password" required minlength="8" aria-label="Password" placeholder="Password (min 8 chars)"
+              <input id="h-password" name="trial_password" type="password" required minlength="8" autocomplete="new-password" aria-label="Password" placeholder="Password (min 8 chars)"
                 class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:border-slate-900 outline-none" />
               <div class="flex">
                 <span class="inline-flex items-center px-2.5 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 text-[11px] font-mono font-semibold text-slate-700">+91</span>
@@ -487,10 +692,10 @@
       <div>
         <div class="font-semibold text-white uppercase tracking-wider mb-3">Platform</div>
         <ul class="space-y-2">
-          <li><a href="/dashboard" class="hover:text-white">Operations Dashboard</a></li>
-          <li><a href="/inventory" class="hover:text-white">Inventory Catalog</a></li>
-          <li><a href="/warehouses" class="hover:text-white">Multi-Warehouse Hub</a></li>
-          <li><a href="/reports" class="hover:text-white">Reports &amp; Export Studio</a></li>
+          <li><a href="/platform" class="hover:text-white">Platform Overview</a></li>
+          <li><a href="/qr-tracking" class="hover:text-white">QR &amp; Barcode Engine</a></li>
+          <li><a href="/multi-warehouse" class="hover:text-white">Multi-Warehouse Hub</a></li>
+          <li><a href="/features" class="hover:text-white">Complete Feature Directory</a></li>
         </ul>
       </div>
       <div>
@@ -507,14 +712,210 @@
         <ul class="space-y-2">
           <li><a href="/privacy" class="hover:text-white">Privacy &amp; Cookie Notice</a></li>
           <li><a href="/terms" class="hover:text-white">Terms &amp; Conditions</a></li>
-          <li><a href="/login?type=business" class="hover:text-white">Business Sign In</a></li>
-          <li><a href="/login?type=customer" class="hover:text-white">Customer Portal Login</a></li>
+          <li><a href="/login?type=business&switch=1" class="hover:text-white">Business Sign In</a></li>
+          <li><a href="/login?type=customer&switch=1" class="hover:text-white">Customer Portal Login</a></li>
         </ul>
       </div>
     </div>
   </footer>
 
   <script>
+    const ENTRY_SLIDES = [
+      {
+        quote: "With ZenoStock, you can actually organize your inventory.",
+        sub: "Sign in to manage multi-warehouse stock, QR shelf tracking, GST invoices, and audit exports — or place orders in the Customer Portal.",
+      },
+      {
+        quote: "Track every warehouse shelf, bin transfer, and supplier receipt.",
+        sub: "Atomic inter-warehouse stock transfers prevent negative inventory while keeping batch numbers, weights, and containment zones synced.",
+      },
+      {
+        quote: "Role-based access, Google Sign-In, and instant Excel & PDF audits.",
+        sub: "Give Admins full control over system defaults, team permissions, and live PostgreSQL records from one unified workspace.",
+      },
+    ];
+    function setEntrySlide(idx) {
+      const s = ENTRY_SLIDES[idx] || ENTRY_SLIDES[0];
+      document.getElementById("entry-amber-quote").textContent = s.quote;
+      document.getElementById("entry-amber-sub").textContent = s.sub;
+      document.querySelectorAll(".entry-amber-dot").forEach((d, i) => {
+        d.className = i === idx
+          ? "entry-amber-dot h-1.5 w-6 rounded-full bg-[#DC2626] transition-all"
+          : "entry-amber-dot h-1.5 w-2 rounded-full border border-stone-800/40 bg-transparent transition-all";
+      });
+    }
+
+    let entryAccountType = {{ account_type | default('business') | tojson }};
+    let entryMode = "login";
+    let entryGooglePending = false;
+    const ENTRY_GOOGLE_ID = {{ google_client_id | default('') | tojson }};
+    const ENTRY_GOOGLE_ENABLED = {{ google_oauth_enabled | default(false) | tojson }};
+    const HOME_CSRF = {{ csrf_token | default('') | tojson }};
+
+    function setEntryAccountType(t) {
+      entryAccountType = t;
+      const btnB = document.getElementById("entry-btn-biz");
+      const btnC = document.getElementById("entry-btn-cust");
+      const cw = document.getElementById("er-company-wrap");
+      const ci = document.getElementById("er-company");
+      const rBtn = document.getElementById("er-submit");
+      const sub = document.getElementById("entry-sub");
+      if (t === "customer") {
+        btnC.className = "p-3 rounded-xl border-2 border-[#0F766E] bg-teal-50/50 text-slate-900 text-left transition-all duration-200";
+        btnB.className = "p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 text-left transition-all duration-200";
+        cw.classList.add("hidden");
+        ci.required = false;
+        rBtn.textContent = "Create Customer Account";
+        sub.textContent = "Access Customer Order Portal & GST invoices";
+      } else {
+        btnB.className = "p-3 rounded-xl border-2 border-[#E11D48] bg-rose-50/40 text-slate-900 text-left transition-all duration-200";
+        btnC.className = "p-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-slate-600 text-left transition-all duration-200";
+        cw.classList.remove("hidden");
+        ci.required = true;
+        rBtn.textContent = "Create Business Account";
+        sub.textContent = "Access Business Inventory & Billing Workspace";
+      }
+    }
+
+    function switchEntryMode(m) {
+      entryMode = m;
+      const lf = document.getElementById("entry-login-form");
+      const rf = document.getElementById("entry-register-form");
+      const hd = document.getElementById("entry-heading");
+      const tl = document.getElementById("entry-tab-login");
+      const tr = document.getElementById("entry-tab-register");
+      document.getElementById("entry-error").classList.add("hidden");
+      if (m === "register") {
+        lf.classList.add("hidden");
+        rf.classList.remove("hidden");
+        hd.textContent = "Create Account";
+        tr.className = "px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-xs transition";
+        tl.className = "px-3 py-1.5 rounded-md text-slate-500 transition";
+      } else {
+        rf.classList.add("hidden");
+        lf.classList.remove("hidden");
+        hd.textContent = "Sign In";
+        tl.className = "px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-xs transition";
+        tr.className = "px-3 py-1.5 rounded-md text-slate-500 transition";
+      }
+    }
+
+    function startEntryGoogleOAuth() {
+      if (entryGooglePending) return;
+      const errBox = document.getElementById("entry-error");
+      if (!ENTRY_GOOGLE_ENABLED) {
+        errBox.textContent = "Google Sign-In requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET configured on the server (.env).";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      entryGooglePending = true;
+      const btn = document.getElementById("entry-google-btn");
+      document.getElementById("entry-g-logo").classList.add("hidden");
+      document.getElementById("entry-g-spinner").classList.remove("hidden");
+      document.getElementById("entry-g-label").textContent = "Connecting to Google...";
+      btn.disabled = true;
+      window.location.href = `/api/v1/auth/google/login?account_type=${encodeURIComponent(entryAccountType)}&mode=${encodeURIComponent(entryMode)}`;
+    }
+
+    async function homeSignOut() {
+      try {
+        await fetch("/api/v1/auth/logout", {
+          method: "POST",
+          headers: { "X-CSRF-Token": HOME_CSRF },
+        });
+      } finally {
+        window.location.href = "/";
+      }
+    }
+
+    document.getElementById("entry-login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("entry-error");
+      const btn = document.getElementById("el-submit");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+      try {
+        const res = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("el-username").value.trim(),
+            password: document.getElementById("el-password").value,
+            totp_code: (document.getElementById("el-totp").value || "").trim() || null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          if (data.detail && data.detail.toLowerCase().includes("two-factor")) {
+            document.getElementById("el-totp-wrap").classList.remove("hidden");
+            throw new Error("Enter your 6-digit authenticator code above and click Sign In again.");
+          }
+          throw new Error(data.detail || "Invalid credentials");
+        }
+        window.location.href = data.redirect_to || "/dashboard";
+      } catch (ex) {
+        errBox.textContent = ex.message;
+        errBox.classList.remove("hidden");
+        btn.disabled = false;
+        btn.textContent = "Sign In";
+      }
+    });
+
+    document.getElementById("entry-register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("entry-error");
+      const btn = document.getElementById("er-submit");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = "Creating account...";
+      try {
+        const res = await fetch("/api/v1/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            account_type: entryAccountType,
+            company_name: document.getElementById("er-company").value.trim(),
+            full_name: document.getElementById("er-fullname").value.trim(),
+            email: document.getElementById("er-email").value.trim(),
+            phone: "+91" + document.getElementById("er-phone").value.trim(),
+            password: document.getElementById("er-password").value,
+            country: "India",
+            state: "Gujarat",
+            gst_state_code: "24",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Registration failed");
+        window.location.href = data.redirect_to || "/dashboard";
+      } catch (ex) {
+        errBox.textContent = ex.message;
+        errBox.classList.remove("hidden");
+        btn.disabled = false;
+        setEntryAccountType(entryAccountType);
+      }
+    });
+
+    window.addEventListener("load", () => {
+      if (ENTRY_GOOGLE_ID && window.google && window.google.accounts && window.google.accounts.id) {
+        window.google.accounts.id.initialize({
+          client_id: ENTRY_GOOGLE_ID,
+          callback: async (response) => {
+            if (!response || !response.credential) return;
+            const res = await fetch("/api/v1/auth/google/token", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ credential: response.credential, account_type: entryAccountType }),
+            });
+            const data = await res.json();
+            if (res.ok) window.location.href = data.redirect_to || "/dashboard";
+          },
+          auto_select: false,
+        });
+        window.google.accounts.id.prompt();
+      }
+    });
+
     let heroAccountType = "business";
     function setHeroType(t) {
       heroAccountType = t;

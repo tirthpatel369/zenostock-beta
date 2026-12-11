@@ -93,11 +93,14 @@ def _base_context(
 @router.get("/", response_class=HTMLResponse)
 def landing_page(
     request: Request,
+    type: str = Query(default="business"),
+    mode: str = Query(default="login"),
     db: Session = Depends(get_db),
     auth: tuple[User | None, str | None] = Depends(get_optional_user),
 ):
-    """Public Apple-inspired landing page."""
-    user, _ = auth
+    """Unified entry page: starts with Login/Google SSO/Register and attaches full Home showcase below."""
+    user, csrf = auth
+    settings = get_settings()
     products = inventory_service.list_products(db, include_inactive=False)
     analytics = reporting_service.get_dashboard_analytics(db, timeframe="6M")
     settings_map = system_service.get_settings_map(db)
@@ -108,8 +111,14 @@ def landing_page(
         name="landing.html",
         context={
             "request": request,
-            "app_name": get_settings().APP_NAME,
+            "app_name": settings.APP_NAME,
             "user": user,
+            "csrf_token": csrf or "",
+            "mode": "register" if mode == "register" else "login",
+            "account_type": "customer" if type == "customer" else "business",
+            "google_client_id": settings.GOOGLE_CLIENT_ID,
+            "google_oauth_enabled": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
+            "oauth_error": request.query_params.get("oauth_error", ""),
             "total_skus": len(products),
             "low_stock_count": analytics.low_stock_count,
             "total_retail": analytics.total_retail_value,
@@ -123,14 +132,18 @@ def landing_page(
 def login_page(
     request: Request,
     type: str = Query(default="business"),
+    switch: bool = Query(default=False),
     auth: tuple[User | None, str | None] = Depends(get_optional_user),
 ):
     user, _ = auth
-    if user is not None:
-        return RedirectResponse(
-            url="/portal" if user.role == UserRole.CUSTOMER else "/dashboard",
-            status_code=302,
-        )
+    requested_customer = type == "customer"
+    if user is not None and not switch:
+        is_cust_user = user.role == UserRole.CUSTOMER
+        if requested_customer == is_cust_user:
+            return RedirectResponse(
+                url="/portal" if is_cust_user else "/dashboard",
+                status_code=302,
+            )
     return templates.TemplateResponse(
         request=request,
         name="auth_split.html",
@@ -138,7 +151,7 @@ def login_page(
             "request": request,
             "app_name": get_settings().APP_NAME,
             "mode": "login",
-            "account_type": "customer" if type == "customer" else "business",
+            "account_type": "customer" if requested_customer else "business",
             "google_client_id": get_settings().GOOGLE_CLIENT_ID,
             "google_oauth_enabled": bool(get_settings().GOOGLE_CLIENT_ID and get_settings().GOOGLE_CLIENT_SECRET),
             "oauth_error": request.query_params.get("oauth_error", ""),
@@ -150,14 +163,18 @@ def login_page(
 def register_page(
     request: Request,
     type: str = Query(default="business"),
+    switch: bool = Query(default=False),
     auth: tuple[User | None, str | None] = Depends(get_optional_user),
 ):
     user, _ = auth
-    if user is not None:
-        return RedirectResponse(
-            url="/portal" if user.role == UserRole.CUSTOMER else "/dashboard",
-            status_code=302,
-        )
+    requested_customer = type == "customer"
+    if user is not None and not switch:
+        is_cust_user = user.role == UserRole.CUSTOMER
+        if requested_customer == is_cust_user:
+            return RedirectResponse(
+                url="/portal" if is_cust_user else "/dashboard",
+                status_code=302,
+            )
     return templates.TemplateResponse(
         request=request,
         name="auth_split.html",
@@ -165,7 +182,7 @@ def register_page(
             "request": request,
             "app_name": get_settings().APP_NAME,
             "mode": "register",
-            "account_type": "customer" if type == "customer" else "business",
+            "account_type": "customer" if requested_customer else "business",
             "google_client_id": get_settings().GOOGLE_CLIENT_ID,
             "google_oauth_enabled": bool(get_settings().GOOGLE_CLIENT_ID and get_settings().GOOGLE_CLIENT_SECRET),
             "oauth_error": request.query_params.get("oauth_error", ""),
@@ -839,6 +856,45 @@ def public_about(request: Request, auth: tuple[User | None, str | None] = Depend
     return templates.TemplateResponse(request=request, name="public_info.html", context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "about"})
 
 
+@router.get("/platform", response_class=HTMLResponse)
+def public_platform(request: Request, db: Session = Depends(get_db), auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    products = inventory_service.list_products(db, include_inactive=False)
+    return templates.TemplateResponse(
+        request=request,
+        name="public_info.html",
+        context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "platform", "total_skus": len(products)},
+    )
+
+
+@router.get("/qr-tracking", response_class=HTMLResponse)
+def public_qr_tracking(request: Request, db: Session = Depends(get_db), auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    products = inventory_service.list_products(db, include_inactive=False)[:6]
+    return templates.TemplateResponse(
+        request=request,
+        name="public_info.html",
+        context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "qr-tracking", "preview_products": products},
+    )
+
+
+@router.get("/multi-warehouse", response_class=HTMLResponse)
+def public_multi_warehouse(request: Request, db: Session = Depends(get_db), auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    warehouses = list(db.scalars(select(Warehouse).order_by(Warehouse.id.asc())).all())
+    return templates.TemplateResponse(
+        request=request,
+        name="public_info.html",
+        context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "multi-warehouse", "warehouses": warehouses},
+    )
+
+
+@router.get("/features", response_class=HTMLResponse)
+def public_features(request: Request, auth: tuple[User | None, str | None] = Depends(get_optional_user)):
+    user, _ = auth
+    return templates.TemplateResponse(request=request, name="public_info.html", context={"request": request, "app_name": get_settings().APP_NAME, "user": user, "page_key": "features"})
+
+
 @router.get("/security", response_class=HTMLResponse)
 def public_security(request: Request, auth: tuple[User | None, str | None] = Depends(get_optional_user)):
     user, _ = auth
@@ -887,7 +943,7 @@ def robots_txt(request: Request) -> str:
 @router.get("/sitemap.xml")
 def sitemap_xml(request: Request) -> Response:
     base_url = str(request.base_url).rstrip("/")
-    public_paths = ["/", "/about", "/security", "/help", "/brochure", "/privacy", "/terms", "/login", "/register"]
+    public_paths = ["/", "/platform", "/qr-tracking", "/multi-warehouse", "/features", "/about", "/security", "/help", "/brochure", "/privacy", "/terms", "/login", "/register"]
     urls = "\n".join(f"  <url><loc>{base_url}{p}</loc></url>" for p in public_paths)
     xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
     return Response(content=xml, media_type="application/xml")

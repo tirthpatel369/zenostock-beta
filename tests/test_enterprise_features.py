@@ -231,9 +231,16 @@ def test_multiwarehouse_transfers_import_support_restore_and_seo(client: TestCli
     assert health.status_code == 200
     assert health.json()["database"] == "connected"
 
-    # Public SEO & compliance routes (robots.txt blocks private routes)
-    for pub in ("/about", "/security", "/help", "/privacy", "/terms"):
-        assert client.get(pub).status_code == 200
+    # Public subpages, SEO & compliance routes (robots.txt blocks private routes)
+    for pub in ("/platform", "/qr-tracking", "/multi-warehouse", "/features", "/about", "/security", "/help", "/privacy", "/terms"):
+        assert client.get(pub).status_code == 200, f"Failed rendering {pub}"
+
+    home_res = client.get("/")
+    assert home_res.status_code == 200
+    assert "login-entry" in home_res.text and "Continue with Google" in home_res.text and "overview" in home_res.text
+
+    # Customer switching to Business login page works without redirect loop when switch=1 or portal differs
+    assert client.get("/login?type=customer&switch=1").status_code == 200
 
     robots = client.get("/robots.txt")
     assert robots.status_code == 200
