@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
@@ -947,3 +947,137 @@ def sitemap_xml(request: Request) -> Response:
     urls = "\n".join(f"  <url><loc>{base_url}{p}</loc></url>" for p in public_paths)
     xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n'
     return Response(content=xml, media_type="application/xml")
+
+
+# ---------- Progressive Web App (Manifest, Service Worker, Offline Fallback) ----------
+
+
+@router.get("/manifest.webmanifest")
+def pwa_manifest() -> JSONResponse:
+    manifest = {
+        "name": "ZenoStock IMS — Smart Inventory. Complete Control.",
+        "short_name": "ZenoStock",
+        "description": "Multi-warehouse inventory control, QR tracking, GST invoicing, and analytics.",
+        "id": "/",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "orientation": "any",
+        "background_color": "#FFFFFF",
+        "theme_color": "#111214",
+        "categories": ["business", "productivity"],
+        "icons": [
+            {
+                "src": "/static/images/icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any",
+            },
+            {
+                "src": "/static/images/icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any",
+            },
+            {
+                "src": "/static/images/icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
+            },
+            {
+                "src": "/static/images/favicon.svg",
+                "sizes": "any",
+                "type": "image/svg+xml",
+            },
+        ],
+        "shortcuts": [
+            {"name": "Dashboard", "short_name": "Dashboard", "url": "/dashboard"},
+            {"name": "Product Catalog", "short_name": "Catalog", "url": "/inventory"},
+            {"name": "Stock Transactions", "short_name": "Stock", "url": "/movements"},
+            {"name": "Sign In", "short_name": "Sign In", "url": "/login"},
+        ],
+    }
+    return JSONResponse(
+        content=manifest,
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@router.get("/sw.js")
+def pwa_service_worker() -> Response:
+    sw_source = """const CACHE_NAME = "zenostock-static-v1";
+const PRECACHE_URLS = [
+  "/offline",
+  "/manifest.webmanifest",
+  "/static/js/app.js",
+  "/static/js/pwa.js",
+  "/static/images/favicon.svg",
+  "/static/images/icon-192.png",
+  "/static/images/icon-512.png"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache API endpoints, auth callbacks, or authenticated workspace HTML
+  if (url.pathname.startsWith("/api/")) return;
+
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req).catch(() => caches.match("/offline"))
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith("/static/") || url.pathname === "/manifest.webmanifest") {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const networkFetch = fetch(req)
+          .then((res) => {
+            if (res && res.status === 200) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || networkFetch;
+      })
+    );
+  }
+});
+"""
+    return Response(
+        content=sw_source,
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+    )
+
+
+@router.get("/offline", response_class=HTMLResponse)
+def pwa_offline_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="offline.html",
+        context={"request": request, "app_name": get_settings().APP_NAME},
+    )

@@ -238,6 +238,26 @@ def test_multiwarehouse_transfers_import_support_restore_and_seo(client: TestCli
     home_res = client.get("/")
     assert home_res.status_code == 200
     assert "login-entry" in home_res.text and "Continue with Google" in home_res.text and "overview" in home_res.text
+    assert 'rel="manifest"' in home_res.text
+
+    # PWA manifest, root Service Worker, offline fallback, and PNG icons
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert "application/manifest+json" in manifest.headers["content-type"]
+    m_json = manifest.json()
+    assert m_json["display"] == "standalone"
+    assert any(ic["sizes"] == "192x192" for ic in m_json["icons"])
+    assert any(ic["sizes"] == "512x512" for ic in m_json["icons"])
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200
+    assert "javascript" in sw.headers["content-type"]
+    assert sw.headers.get("service-worker-allowed") == "/"
+    assert 'if (url.pathname.startsWith("/api/")) return;' in sw.text
+
+    assert client.get("/offline").status_code == 200
+    assert client.get("/static/images/icon-192.png").status_code == 200
+    assert client.get("/static/images/icon-512.png").status_code == 200
 
     # Customer switching to Business login page works without redirect loop when switch=1 or portal differs
     assert client.get("/login?type=customer&switch=1").status_code == 200
