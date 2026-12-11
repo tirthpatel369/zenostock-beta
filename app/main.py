@@ -5,6 +5,7 @@ import time
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select, text
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
     )
 
     application.add_middleware(SecurityHeadersMiddleware)
+    application.add_middleware(GZipMiddleware, minimum_size=500)
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @application.exception_handler(IMSException)

@@ -366,6 +366,33 @@ def list_low_stock_products(db: Session, organization_id: int | None = None) -> 
     return list_products(db, low_stock_only=True, include_inactive=False, organization_id=organization_id)
 
 
+def list_low_stock_nav_summary(
+    db: Session,
+    organization_id: int | None = None,
+    limit: int = 6,
+) -> tuple[int, list[dict]]:
+    """Lightweight low-stock count and header dropdown preview with zero unnecessary supplier joins."""
+    stmt = (
+        select(Product.id, Product.sku, Product.name, Product.current_stock, Product.reorder_point)
+        .where(Product.is_active.is_(True), Product.current_stock <= Product.reorder_point)
+        .order_by(Product.current_stock.asc(), Product.id.desc())
+    )
+    if organization_id is not None:
+        stmt = stmt.where(Product.organization_id == organization_id)
+    rows = db.execute(stmt).all()
+    items = [
+        {
+            "id": r.id,
+            "sku": r.sku,
+            "name": r.name,
+            "current_stock": r.current_stock,
+            "reorder_point": r.reorder_point,
+        }
+        for r in rows[:limit]
+    ]
+    return len(rows), items
+
+
 def list_categories(db: Session, organization_id: int | None = None) -> list[str]:
     stmt = select(Product.category).where(Product.is_active.is_(True))
     if organization_id is not None:

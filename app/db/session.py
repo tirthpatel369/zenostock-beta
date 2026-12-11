@@ -35,7 +35,8 @@ def build_engine(database_url: str | None = None) -> Engine:
 
     return create_engine(
         url,
-        pool_pre_ping=True,
+        pool_pre_ping=False,
+        pool_recycle=300,
         pool_size=10,
         max_overflow=20,
         future=True,

@@ -13,6 +13,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ZenoStock" />
   <link rel="apple-touch-icon" href="/static/images/icon-192.png" />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -43,9 +46,34 @@
       #sidebar[data-collapsed="true"] nav a { justify-content: center; padding-left: 0; padding-right: 0; }
       #sidebar[data-collapsed="true"] #sidebar-header-row { justify-content: center; padding-left: 0; padding-right: 0; }
     }
+    #nav-progress { transition: width 0.25s ease, opacity 0.2s ease; }
   </style>
+  <script type="speculationrules">
+    {
+      "prerender": [
+        {
+          "where": {
+            "href_matches": [
+              "/dashboard",
+              "/inventory",
+              "/movements",
+              "/suppliers",
+              "/orders",
+              "/warehouses",
+              "/reports",
+              "/brochure",
+              "/support",
+              "/admin"
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+  </script>
 </head>
 <body data-is-admin="{{ 'true' if is_admin else 'false' }}" class="min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased overflow-x-clip">
+  <div id="nav-progress" class="fixed top-0 left-0 h-0.5 bg-[#EF4444] z-[95] pointer-events-none opacity-0" style="width:0%"></div>
   <div id="toast-container" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 pointer-events-none max-w-md"></div>
 
   <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-950/60 z-20 hidden md:hidden"></div>

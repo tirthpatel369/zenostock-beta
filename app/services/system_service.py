@@ -1,6 +1,7 @@
 """Admin system configuration, audit log querying, and database backup service."""
 
 from datetime import datetime, timezone
+import time
 from typing import Any
 
 from sqlalchemy import select
@@ -18,13 +19,32 @@ from app.services.auth_service import record_audit_log
 
 logger = get_logger(__name__)
 
+_SETTINGS_CACHE: dict[str, str] | None = None
+_SETTINGS_CACHE_TS: float = 0.0
+_SETTINGS_TTL_SECONDS = 30.0
+
+
+def invalidate_settings_cache() -> None:
+    global _SETTINGS_CACHE, _SETTINGS_CACHE_TS
+    _SETTINGS_CACHE = None
+    _SETTINGS_CACHE_TS = 0.0
+
 
 def list_settings(db: Session) -> list[SystemSetting]:
     return list(db.scalars(select(SystemSetting).order_by(SystemSetting.key.asc())).all())
 
 
 def get_settings_map(db: Session) -> dict[str, str]:
-    return {s.key: s.value for s in list_settings(db)}
+    global _SETTINGS_CACHE, _SETTINGS_CACHE_TS
+    bind = db.get_bind()
+    is_sqlite = bind is not None and str(bind.url).startswith("sqlite")
+    if not is_sqlite and _SETTINGS_CACHE is not None and (time.monotonic() - _SETTINGS_CACHE_TS) < _SETTINGS_TTL_SECONDS:
+        return dict(_SETTINGS_CACHE)
+    data = {s.key: s.value for s in list_settings(db)}
+    if not is_sqlite:
+        _SETTINGS_CACHE = dict(data)
+        _SETTINGS_CACHE_TS = time.monotonic()
+    return data
 
 
 def upsert_setting(
@@ -58,6 +78,7 @@ def upsert_setting(
         )
         db.commit()
         db.refresh(setting)
+        invalidate_settings_cache()
         return setting
     except SQLAlchemyError as exc:
         db.rollback()

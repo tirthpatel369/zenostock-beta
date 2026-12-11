@@ -157,12 +157,12 @@
     window.dispatchEvent(new CustomEvent("ims:themechange", { detail: { dark: isDark } }));
   };
 
-  function updateThemeIcon() {
+  function updateThemeIcon(renderIcons = true) {
     const icon = document.getElementById("theme-toggle-icon");
     if (!icon) return;
     const isDark = document.documentElement.classList.contains("dark");
     icon.setAttribute("data-lucide", isDark ? "sun" : "moon");
-    if (window.lucide) window.lucide.createIcons();
+    if (renderIcons && window.lucide) window.lucide.createIcons();
   }
 
   /* Sidebar Collapse + Mobile Drawer */
@@ -377,11 +377,42 @@
     URL.revokeObjectURL(url);
   };
 
+  /* Fast Menu Prefetching + Instant Active Highlight */
+  const prefetchedUrls = new Set();
+  function prefetchUrl(href) {
+    if (!href || !href.startsWith("/") || prefetchedUrls.has(href)) return;
+    prefetchedUrls.add(href);
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.href = href;
+    document.head.appendChild(link);
+  }
+
   /* Init on DOM Ready */
   document.addEventListener("DOMContentLoaded", function () {
-    updateThemeIcon();
+    updateThemeIcon(false);
     const collapsed = localStorage.getItem("ims_sidebar_collapsed") === "true";
     applySidebarCollapsedState(collapsed);
+
+    const sidebarNav = document.querySelector("#sidebar nav");
+    if (sidebarNav) {
+      const navLinks = sidebarNav.querySelectorAll("a[href^='/']");
+      navLinks.forEach((a) => {
+        a.addEventListener("pointerenter", () => prefetchUrl(a.getAttribute("href")), { passive: true });
+        a.addEventListener("touchstart", () => prefetchUrl(a.getAttribute("href")), { passive: true });
+        a.addEventListener("click", () => {
+          navLinks.forEach((n) => {
+            n.className = "flex items-center gap-3 px-3 py-2 rounded-lg transition relative text-zinc-400 hover:bg-zinc-800/80 hover:text-white";
+          });
+          a.className = "flex items-center gap-3 px-3 py-2 rounded-lg transition relative bg-[#EF4444] text-white font-semibold shadow-sm";
+          const bar = document.getElementById("nav-progress");
+          if (bar) {
+            bar.style.opacity = "1";
+            bar.style.width = "72%";
+          }
+        });
+      });
+    }
 
     const cmdInput = document.getElementById("cmd-palette-input");
     if (cmdInput) {

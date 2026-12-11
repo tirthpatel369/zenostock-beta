@@ -62,11 +62,12 @@ def _base_context(
     currency_code = settings_map.get("default_currency", "INR").upper()
     currency_symbol = CURRENCY_SYMBOLS.get(currency_code, "₹")
     low_stock_enabled = settings_map.get("low_stock_notifications", "enabled").lower() != "disabled"
-    low_stock_items = (
-        inventory_service.list_low_stock_products(db, organization_id=get_tenant_org_id(user))
-        if low_stock_enabled
-        else []
-    )
+    if low_stock_enabled:
+        low_stock_count, low_stock_items = inventory_service.list_low_stock_nav_summary(
+            db, organization_id=get_tenant_org_id(user), limit=6
+        )
+    else:
+        low_stock_count, low_stock_items = 0, []
 
     return {
         "request": request,
@@ -85,8 +86,8 @@ def _base_context(
         "currency_code": currency_code,
         "currency_symbol": currency_symbol,
         "low_stock_notifications": low_stock_enabled,
-        "nav_low_stock_count": len(low_stock_items),
-        "nav_low_stock_items": low_stock_items[:6],
+        "nav_low_stock_count": low_stock_count,
+        "nav_low_stock_items": low_stock_items,
     }
 
 
@@ -1007,7 +1008,14 @@ def pwa_manifest() -> JSONResponse:
 
 @router.get("/sw.js")
 def pwa_service_worker() -> Response:
-    sw_source = """const CACHE_NAME = "zenostock-static-v1";
+    sw_source = """const CACHE_NAME = "zenostock-static-v2";
+const CDN_HOSTS = new Set([
+  "cdn.tailwindcss.com",
+  "unpkg.com",
+  "cdn.jsdelivr.net",
+  "fonts.googleapis.com",
+  "fonts.gstatic.com"
+]);
 const PRECACHE_URLS = [
   "/offline",
   "/manifest.webmanifest",
@@ -1037,7 +1045,25 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+
+  // Cache-first with background refresh for external static CDN assets (Tailwind, Lucide, Chart.js, Fonts)
+  if (url.origin !== self.location.origin) {
+    if (CDN_HOSTS.has(url.hostname)) {
+      event.respondWith(
+        caches.match(req).then((cached) => {
+          const net = fetch(req).then((res) => {
+            if (res && (res.status === 200 || res.type === "opaque")) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            }
+            return res;
+          }).catch(() => cached);
+          return cached || net;
+        })
+      );
+    }
+    return;
+  }
 
   // Never cache API endpoints, auth callbacks, or authenticated workspace HTML
   if (url.pathname.startsWith("/api/")) return;
