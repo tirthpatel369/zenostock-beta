@@ -709,8 +709,20 @@ def authenticate_or_create_google_user(
                 user.google_sub = sub
             if not user.email_verified:
                 user.email_verified = True
-            if not user.avatar_url and safe_avatar:
+            if safe_avatar and (not user.avatar_url or "googleusercontent.com" in user.avatar_url):
                 user.avatar_url = safe_avatar
+
+            # If a Google Customer account signs in via the Business workspace tab,
+            # transition it safely to Staff (never Admin) so it enters /dashboard.
+            if (
+                account_type == "business"
+                and user.auth_provider == "google"
+                and user.role == UserRole.CUSTOMER
+            ):
+                default_org = db.scalar(select(Organization).order_by(Organization.id.asc()))
+                user.role = UserRole.STAFF
+                if user.organization_id is None and default_org is not None:
+                    user.organization_id = default_org.id
 
             user.failed_login_attempts = 0
             user.locked_until = None

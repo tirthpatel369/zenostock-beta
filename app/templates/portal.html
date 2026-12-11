@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token }}" />
   <title>Customer Portal — {{ app_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#111214" />
+  <link rel="apple-touch-icon" href="/static/images/icon-192.png" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -31,6 +35,7 @@
       </div>
 
       <div class="flex items-center gap-3 text-xs">
+        <a href="/login?type=business&switch=1" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700">Business Login</a>
         <a href="/brochure" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold">Product Brochure</a>
         <span class="hidden sm:inline font-medium text-slate-600">{{ user.full_name }}</span>
         <button type="button" onclick="signOut()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold">Sign Out</button>
@@ -281,5 +286,6 @@
       }
     });
   </script>
+  <script src="/static/js/pwa.js"></script>
 </body>
 </html>

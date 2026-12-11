@@ -167,6 +167,17 @@ def test_google_oauth_existing_admin_keeps_role_and_customer_gets_portal(
         assert cust_res.json()["redirect_to"] == "/portal"
         assert client.get("/portal").status_code == 200
         assert client.get("/dashboard", follow_redirects=False).status_code == 302
+
+        # Same Google buyer signing in via Business tab upgrades safely to Staff -> /dashboard (never Admin)
+        biz_res = client.post(
+            "/api/v1/auth/google/token",
+            json={"credential": "mock.google.cust.jwt.token", "account_type": "business"},
+        )
+        assert biz_res.status_code == 200
+        assert biz_res.json()["user"]["role"] == "Staff"
+        assert biz_res.json()["redirect_to"] == "/dashboard"
+        assert client.get("/dashboard").status_code == 200
+        assert client.get("/admin").status_code == 403
     finally:
         get_settings.cache_clear()
 

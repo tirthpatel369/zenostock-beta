@@ -909,23 +909,43 @@
     });
 
     window.addEventListener("load", () => {
+      {% if not user %}
       if (ENTRY_GOOGLE_ID && window.google && window.google.accounts && window.google.accounts.id) {
         window.google.accounts.id.initialize({
           client_id: ENTRY_GOOGLE_ID,
           callback: async (response) => {
-            if (!response || !response.credential) return;
-            const res = await fetch("/api/v1/auth/google/token", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ credential: response.credential, account_type: entryAccountType }),
-            });
-            const data = await res.json();
-            if (res.ok) window.location.href = data.redirect_to || "/dashboard";
+            if (entryGooglePending || !response || !response.credential) return;
+            entryGooglePending = true;
+            const errBox = document.getElementById("entry-error");
+            const btn = document.getElementById("entry-google-btn");
+            const lbl = document.getElementById("entry-g-label");
+            if (btn) btn.disabled = true;
+            if (lbl) lbl.textContent = "Signing in with Google...";
+            try {
+              const res = await fetch("/api/v1/auth/google/token", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ credential: response.credential, account_type: entryAccountType }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.detail || "Google authentication failed.");
+              window.location.href = data.redirect_to || "/dashboard";
+            } catch (ex) {
+              entryGooglePending = false;
+              if (btn) btn.disabled = false;
+              if (lbl) lbl.textContent = "Continue with Google";
+              if (errBox) {
+                errBox.textContent = ex.message;
+                errBox.classList.remove("hidden");
+              }
+            }
           },
           auto_select: false,
+          cancel_on_tap_outside: true,
         });
         window.google.accounts.id.prompt();
       }
+      {% endif %}
     });
 
     let heroAccountType = "business";
